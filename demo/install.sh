@@ -10,7 +10,7 @@
 #   bash install.sh --host demo.example.org --contact abuse@example.org
 #
 # Nothing is built here: the images are on ghcr.io, made from each published release
-# (.github/workflows/demo-images.yml), and docker compose pulls them. Without Docker, it
+# (on hiha, scenario `images-demo` of nodus-retis), and docker compose pulls them. Without Docker, it
 # installs rootless Docker in the account with Docker's own installer
 # (https://get.docker.com/rootless), and the compose plugin from Docker's release.
 

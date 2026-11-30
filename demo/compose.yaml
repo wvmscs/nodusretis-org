@@ -5,7 +5,7 @@
 # never one running as root):
 #   docker compose --env-file ~/.config/nodusretis-demo/demo.env up -d
 # (install.sh does it). Every value comes from demo.env. The images are on ghcr.io, made
-# from each published release by .github/workflows/demo-images.yml; DEMO_VERSION picks
+# on hiha from each published release (scenario `images-demo` of nodus-retis); DEMO_VERSION picks
 # one (a release's tag), latest by default. The instances themselves are not services here: the hub
 # starts one container per visitor from DEMO_IMAGE, on the network demo-internal.
 name: nodusretis-demo
