@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The demo's entrance: HTTPS with a Let's Encrypt certificate obtained by Caddy itself,
+# to the hub on the network demo-public. Caddy keeps the Host header, which b2 web checks.
+# {$DEMO_HOST} comes from demo.env (compose.yaml).
+{
+	admin off
+}
+
+{$DEMO_HOST} {
+	encode zstd gzip
+	# The entrance page (terms of use, report address) before the hub.
+	handle / {
+		root * /srv/entrance
+		templates
+		rewrite * /index.html
+		file_server
+	}
+	# The page's own files: the published page asks for them from the site's root, and
+	# they are the same for every instance (the release's page, in this image).
+	handle /assets/* {
+		root * /srv/page
+		file_server
+	}
+	handle {
+		reverse_proxy hub:8000
+	}
+	log {
+		output stdout
+		# The visitors' addresses are not kept in the log.
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>client_ip delete
+				request>headers>Cookie delete
+			}
+		}
+	}
+}

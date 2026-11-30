@@ -1,0 +1,79 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The public demo on its server, with rootless Docker (the `demo` account's own daemon,
+# never one running as root):
+#   docker compose --env-file ~/.config/nodusretis-demo/demo.env up -d
+# (install.sh does it). Every value comes from demo.env. The images are on ghcr.io, made
+# from each published release by .github/workflows/demo-images.yml; DEMO_VERSION picks
+# one (a release's tag), latest by default. The instances themselves are not services here: the hub
+# starts one container per visitor from DEMO_IMAGE, on the network demo-internal.
+name: nodusretis-demo
+
+services:
+  # The one Tor client of every instance, at the fixed address of B2_TOR_SOCKS.
+  tor:
+    image: "ghcr.io/wvmscs/nodusretis-demo-tor:${DEMO_VERSION:-latest}"
+    read_only: true
+    tmpfs:
+      - /var/lib/tor:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks:
+      demo-public: {}
+      demo-internal:
+        ipv4_address: "${DEMO_TOR_IP:?set DEMO_TOR_IP in demo.env}"
+    restart: unless-stopped
+
+  # JupyterHub: starts and removes the instances through the account's rootless Docker.
+  hub:
+    image: "ghcr.io/wvmscs/nodusretis-demo-hub:${DEMO_VERSION:-latest}"
+    env_file: "${DEMO_ENV_FILE:?set DEMO_ENV_FILE in demo.env}"
+    environment:
+      DEMO_HUB_NAME: hub
+    volumes:
+      - "${DOCKER_SOCK:?set DOCKER_SOCK in demo.env}:/var/run/docker.sock"
+      - hub-state:/srv/jupyterhub/state
+    working_dir: /srv/jupyterhub/state
+    security_opt: [no-new-privileges:true]
+    networks: [demo-public, demo-internal]
+    depends_on: [tor]
+    restart: unless-stopped
+
+  # The HTTPS entrance, with its own Let's Encrypt certificate.
+  caddy:
+    # Caddy with the entrance page and the release's page files.
+    image: "ghcr.io/wvmscs/nodusretis-demo-caddy:${DEMO_VERSION:-latest}"
+    environment:
+      DEMO_HOST: "${DEMO_HOST:?set DEMO_HOST in demo.env}"
+      DEMO_REPORT_CONTACT: "${DEMO_REPORT_CONTACT:?set DEMO_REPORT_CONTACT in demo.env}"
+      DEMO_MAX_AGE_SECONDS: "${DEMO_MAX_AGE_SECONDS:-300}"
+    ports:
+      - "${DEMO_HTTP_PORT:-80}:80"
+      - "${DEMO_HTTPS_PORT:-443}:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    networks: [demo-public]
+    depends_on: [hub]
+    restart: unless-stopped
+
+networks:
+  # The instances' network, without any route to the Internet: they reach only the Tor
+  # client and the hub.
+  demo-internal:
+    name: demo-internal
+    internal: true
+    ipam:
+      config:
+        - subnet: "${DEMO_INTERNAL_SUBNET:?set DEMO_INTERNAL_SUBNET in demo.env}"
+  demo-public:
+    name: demo-public
+
+volumes:
+  hub-state:
+  caddy-data:
+  caddy-config:
