@@ -1,18 +1,102 @@
-# nodusretis-org
-Prereleases NodusRetis (alpha tests)
+<!--
+SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
 
-The installers are on the [latest release](https://github.com/wvmscs/nodusretis-org/releases/latest).
-Each release has one file to check them, `SHA256SUMS.asc`: the SHA-256 of every file,
-signed with the GPG key [`signer.pub.asc`](signer.pub.asc)
-(`9934918FAC077C3D02BFFF1D405354B48708C96F`).
+# NodusRetis web demo
+
+French version: [`demo/README.fr.md`](demo/README.fr.md).
+
+Try NodusRetis in your web browser, with nothing to install. Each visitor gets their own
+NodusRetis for a few minutes.
+
+## What the demo shows
+
+NodusRetis is a messaging system with no central server, fully distributed:
+
+- **No account.** You are not asked for a name, a phone number or an e-mail address. When
+  you come in, you get a new identity, yours alone.
+- **Group discussions, public, private or by invitation**, with the other visitors and
+  with the people who use the NodusRetis apps.
+- **Public discussions around a place**, with the people who use the bitchat, Airhop,
+  Agnostr, NodusRetis… apps near that place.
+- **Private messages.** Only your correspondent can read them.
+
+What the demo does not show:
+
+- messages that go from one phone to another by Bluetooth, without the Internet. For
+  that, you need the app on your smartphone;
+- interactions with AI agents, through the built-in MCP server;
+- the integration with the decentralised Matrix network (in development);
+- small connected devices on Bluetooth, LoRa or Wi-Fi Direct, based on ESP32 or other
+  microcontrollers.
+
+## How the demo is organised
+
+- **An entrance page** presents the demo, its terms of use and the address to report a
+  message.
+- **A reception** gives each visitor their own NodusRetis instance, limits the number of
+  visitors at the same time so that each one has a good experience, then stops and deletes
+  the instance after a few minutes.
+- **Each visitor's NodusRetis** is the one of the published release. Some settings are
+  restricted, however.
+
+## Install it
+
+The demo runs on amd64 or arm64 Linux servers (a Raspberry Pi, for example).
+
+You need a valid domain name (for example `demo.nodusretis.org`) pointed to this server.
+
+In the account that will run the demo, type these two lines:
 
 ```sh
-gpg --import signer.pub.asc
-gpg --verify SHA256SUMS.asc
-sha256sum -c SHA256SUMS.asc --ignore-missing   # macOS: shasum -a 256 -c SHA256SUMS.asc --ignore-missing
+curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo/install.sh
+bash install.sh --host demo.nodusretis.org --contact abuse@nodusretis.org
 ```
 
-## Web demo
+The demo then opens at https://demo.nodusretis.org/.
 
-[`demo/`](demo/): try NodusRetis in a web browser. How to install it on your own computer
-is in [`demo/README.md`](demo/README.md).
+To update the demo, simply run the second line again.
+
+### Install it without the script
+
+In the account that will run the demo:
+
+```bash
+# Docker and its compose plugin
+curl -fsSL https://get.docker.com/rootless | sh
+
+export PATH="$HOME/bin:$PATH" DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+mkdir -p ~/.docker/cli-plugins
+curl -fsSL -o ~/.docker/cli-plugins/docker-compose \
+  "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)"
+chmod +x ~/.docker/cli-plugins/docker-compose
+
+
+# The demo's files and settings
+base=https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo
+curl -fsSLO "$base/compose.yaml"
+curl -fsSL -o demo.env "$base/demo.env.example"
+sed -i -e "s|^DEMO_HOST=.*|DEMO_HOST=demo.yourdomain.org|" \
+  -e "s|^DEMO_REPORT_CONTACT=.*|DEMO_REPORT_CONTACT=abuse@yourdomain.org|" \
+  -e "s|^DEMO_ENV_FILE=.*|DEMO_ENV_FILE=$PWD/demo.env|" \
+  -e "s|^DOCKER_SOCK=.*|DOCKER_SOCK=/run/user/$(id -u)/docker.sock|" demo.env
+
+# Start
+docker compose --env-file demo.env up -d
+
+# Keep it running after logout
+sudo loginctl enable-linger "$USER"
+```
+
+Update:
+
+```sh
+docker compose --env-file demo.env pull
+docker pull ghcr.io/wvmscs/nodusretis-demo:latest
+docker compose --env-file demo.env up -d
+```
+
+## Installers
+
+The NodusRetis installers are on the [latest release](https://github.com/wvmscs/nodusretis-org/releases/latest). How to check them: [`VERIFY.md`](VERIFY.md).
