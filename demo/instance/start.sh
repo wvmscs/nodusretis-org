@@ -29,9 +29,11 @@ done
 
 demo=(--demo --demo-send-interval "${DEMO_SEND_INTERVAL_MS:-1000}")
 [[ "${DEMO_LOCATION_CHANNELS:-on}" == on ]] && demo+=(--demo-location-channels)
-# Plain HTTP on the loopback: TLS ends at Caddy, the hub's proxy and this one are inside.
+# Plain HTTP on the loopback: TLS ends at Caddy, the hub's proxy and this one are inside
+# (a link between two processes of the container). DEMO_WEB_LISTEN may name another
+# endpoint; by default 127.0.0.1, where the proxy forwards.
 # No access code: only the visitor JupyterHub let in reaches this page.
-B2_WEB_CODE="" b2 web --http --listen "127.0.0.1:$port" --page /opt/b2/page \
+B2_WEB_CODE="" b2 web --http --listen "${DEMO_WEB_LISTEN:-127.0.0.1:$port}" --page /opt/b2/page \
   --allow-host "${DEMO_HOST:?DEMO_HOST, the public name of the demo, is missing}" \
   --role "${DEMO_ROLE:-admin}" --base-path "${JUPYTERHUB_SERVICE_PREFIX:-/}" \
   --max-upload-mb "${DEMO_MAX_UPLOAD_MB:-8}" "${demo[@]}" &
