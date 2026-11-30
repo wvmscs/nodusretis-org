@@ -36,5 +36,10 @@ Changer une écoute sans redémarrer :
 
 ## Faire les images
 
-Sur hiha : workflow `Qualification` de nodus-retis, scénario `images-serveurs`. Il pousse
-les deux images avec deux étiquettes : le commit de la source et `latest`.
+Sur hiha : workflow `Qualification` de nodus-retis, scénario `images-serveurs`. Chaque
+image est fabriquée pour `linux/amd64` et `linux/arm64`.
+
+- `images-serveurs` : un essai. Il fabrique les deux images et ne pousse rien.
+- `images-serveurs,publish` : il fabrique les deux images et les pousse avec deux
+  étiquettes : le commit de la source et `latest`. Seulement depuis `main` : seul le code
+  fusionné est publié.

@@ -53,6 +53,9 @@ restart:
 
 ## Make the images
 
-On hiha, workflow `Qualification` of nodus-retis, scenario `images-serveurs` (optional
-arguments: a commit or branch of the source, the platforms). It pushes both images with
-two tags: the source commit and `latest`.
+On hiha, workflow `Qualification` of nodus-retis, scenario `images-serveurs`. Each image
+is built for `linux/amd64` and `linux/arm64`.
+
+- `images-serveurs`: a trial. It builds both images and pushes nothing.
+- `images-serveurs,publish`: it builds both images and pushes them with two tags: the
+  source commit and `latest`. Only from `main`: only merged code is published.
