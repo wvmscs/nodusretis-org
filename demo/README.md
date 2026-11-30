@@ -28,6 +28,18 @@ The real NodusRetis, the one in the published apps, in a web browser:
 What the demo does not show: the Bluetooth mesh between nearby phones and computers,
 which needs the apps.
 
+## Components
+
+| Component | Role |
+| --- | --- |
+| Entrance (Caddy) | the web address over HTTPS, the entrance page (terms of use, report address) |
+| JupyterHub | receives the visitors, starts one NodusRetis per visitor, limits their number, deletes each one after `DEMO_MAX_AGE_SECONDS` |
+| One NodusRetis per visitor | the published `b2` and its web page, with a new identity; only the project's relays, settings locked |
+| Tor | one client for all the visitors, each with their own circuits |
+| Images | built by GitHub at each published release, from its `NodusRetis-linux.sh` (signature checked), on ghcr.io |
+
+All of it runs in Docker without root.
+
 ## Install
 
 On a Linux computer (amd64 or arm64), in the account that will run the demo (not root):
@@ -73,14 +85,3 @@ nodusretis-demo-stop-instance "9F8B 5275 74E3"
 ```sh
 bash install.sh --uninstall
 ```
-
-## How it works
-
-At each published release, GitHub builds the demo's images from that release's
-`NodusRetis-linux.sh` (after checking its signature) and puts them on ghcr.io
-(`ghcr.io/wvmscs/nodusretis-demo`). The computer only downloads them.
-
-A visitor first sees the entrance page (terms of use, report address). Then JupyterHub
-starts a NodusRetis for them, with a new identity, and deletes it after
-`DEMO_MAX_AGE_SECONDS`. The visitors' NodusRetis use only the project's relays, through
-Tor, and cannot change these settings.
