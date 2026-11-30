@@ -7,7 +7,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 Version anglaise (référence) : [`README.md`](README.md).
 
-Deux images sur ghcr.io, faites par le workflow `Server images` de ce dépôt :
+Deux images sur ghcr.io, fabriquées sur hiha par le scénario `images-serveurs` de
+nodus-retis :
 `ghcr.io/wvmscs/nodusretis-relay` (relais Nostr) et `ghcr.io/wvmscs/nodusretis-blossom`
 (serveur Blossom blossom2-rs). Le serveur télécharge seulement les images. Rien n'y est
 cloné ni compilé.
@@ -35,6 +36,5 @@ Changer une écoute sans redémarrer :
 
 ## Faire les images
 
-Actions, `Server images`, `Run workflow`. La source est privée : le workflow la lit avec le
-secret `NODUS_CHALLENGES_TOKEN` (jeton à grain fin, Contents en lecture seule sur
-`wvmscs/nodus-challenges`).
+Sur hiha : workflow `Qualification` de nodus-retis, scénario `images-serveurs`. Il pousse
+les deux images avec deux étiquettes : le commit de la source et `latest`.

@@ -7,7 +7,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 French version: [`README.fr.md`](README.fr.md).
 
-Two images on ghcr.io, made by the workflow `Server images` of this repository:
+Two images on ghcr.io, built on hiha (the project's build server) by the scenario
+`images-serveurs` of nodus-retis:
 
 | Image | Service |
 | --- | --- |
@@ -52,6 +53,6 @@ restart:
 
 ## Make the images
 
-Actions, `Server images`, `Run workflow` (a commit or branch of the source). The source is
-private: the workflow reads it with the secret `NODUS_CHALLENGES_TOKEN` (a fine-grained
-token, Contents read-only on `wvmscs/nodus-challenges`).
+On hiha, workflow `Qualification` of nodus-retis, scenario `images-serveurs` (optional
+arguments: a commit or branch of the source, the platforms). It pushes both images with
+two tags: the source commit and `latest`.

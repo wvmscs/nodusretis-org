@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The Nostr relay and the Blossom server, from their images on ghcr.io (made by
-# .github/workflows/server-images.yml). Nothing is cloned or compiled here.
+# The Nostr relay and the Blossom server, from their images on ghcr.io (built on hiha by
+# the scenario images-serveurs of nodus-retis). Nothing is cloned or compiled here.
 #   docker compose up -d                      # start
 #   docker compose pull && docker compose up -d   # update
 # Where each service listens is the administrator's choice:
