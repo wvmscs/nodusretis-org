@@ -1,0 +1,44 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NodusRetis demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: #1d2433; background: #fff; }
+  h1 { font-size: 1.6rem; }
+  section { margin: 1.5rem 0; }
+  a.enter { display: inline-block; padding: .7rem 1.4rem; border-radius: .5rem; background: #2f5bd3; color: #fff; text-decoration: none; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { body { color: #e6e9ef; background: #12151c; } }
+</style>
+</head>
+<body>
+<h1>NodusRetis: public demo</h1>
+<section>
+  <p>You get a NodusRetis instance of your own: a node with its own identity, made now, and
+  its page. It reaches the others through Tor. It lasts
+  <strong>{{div (env "DEMO_MAX_AGE_SECONDS") 60}} minutes</strong>, then it is removed with
+  everything in it; enter again for a new one.</p>
+  <p lang="fr">Vous recevez votre propre instance NodusRetis : un nœud avec sa propre identité,
+  créée maintenant, et sa page. Elle joint les autres par Tor. Elle dure
+  <strong>{{div (env "DEMO_MAX_AGE_SECONDS") 60}} minutes</strong>, puis elle est supprimée
+  avec tout ce qu'elle contient ; entrez à nouveau pour en avoir une autre.</p>
+</section>
+<section>
+  <h2>Terms of use · Conditions d'usage</h2>
+  <p>What you write is public in public channels, including the location channels the
+  bitchat apps share. Do not write anything unlawful, do not harass, do not flood. An
+  instance reported for such content is stopped.</p>
+  <p lang="fr">Ce que vous écrivez est public dans les salons publics, y compris les canaux de
+  lieu partagés avec les applis bitchat. N'écrivez rien d'illégal, ne harcelez pas,
+  n'inondez pas. Une instance signalée pour un tel contenu est arrêtée.</p>
+  <p>Report · Signaler : <strong>{{env "DEMO_REPORT_CONTACT"}}</strong>
+  (with the sender's fingerprint · avec l'empreinte de l'émetteur).</p>
+</section>
+<p><a class="enter" href="/hub/">Enter · Entrer</a></p>
+</body>
+</html>

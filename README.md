@@ -11,3 +11,9 @@ gpg --import signer.pub.asc
 gpg --verify SHA256SUMS.asc
 sha256sum -c SHA256SUMS.asc --ignore-missing   # macOS: shasum -a 256 -c SHA256SUMS.asc --ignore-missing
 ```
+
+## Public web demo
+
+[`demo/`](demo/): the public web demo of the latest release, one instance per visitor, in
+rootless Docker; its images are on ghcr.io, made at each release by
+[`.github/workflows/demo-images.yml`](.github/workflows/demo-images.yml).

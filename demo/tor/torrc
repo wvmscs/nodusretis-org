@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# SOCKS for the instances on the demo's internal network only. IsolateClientAddr (Tor's
+# default, written here so that it stays) never lets two client addresses share a
+# circuit: each instance has its own address on demo-internal, hence its own circuits, and
+# a relay that blocks one circuit blocks one instance only.
+SocksPort 0.0.0.0:9050 IsolateClientAddr IsolateSOCKSAuth
+SocksPolicy accept 10.0.0.0/8
+SocksPolicy accept 172.16.0.0/12
+SocksPolicy accept 192.168.0.0/16
+SocksPolicy reject *
+# A folder Tor makes itself (0700) in the tmpfs.
+DataDirectory /var/lib/tor/data
+Log notice stdout

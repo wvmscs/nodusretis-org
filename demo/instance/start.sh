@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Starts one instance of the public demo, as jhsingle-native-proxy's process: a new node
+# (its own identity, made now in the tmpfs /data), then `b2 web` on the port the proxy
+# gives. When either stops (a panic wipe, a crash), the other is stopped and the instance
+# ends: the visitor's next visit starts a new one. Settings come from the environment the
+# hub gives (demo/demo.env.example), never from this file.
+set -euo pipefail
+port="$1"
+data="${B2_HOME:-/data/b2}"
+
+b2 init --nickname "${DEMO_NICKNAME:-visitor}" >/dev/null
+# No BLE, no direct transport: the node reaches the others through the Nostr relays of
+# B2_NOSTR_RELAYS only, through the Tor proxy of B2_TOR_SOCKS.
+b2 run &
+node=$!
+for _ in $(seq 1 150); do
+  b2 status >/dev/null 2>&1 && break
+  kill -0 "$node" 2>/dev/null || exit 1
+  sleep 2
+done
+b2 status >/dev/null 2>&1 || { echo "node not answering after 300 s" >&2; exit 1; }
+IFS=, read -r -a channels <<<"${B2_CHANNELS:-#general}"
+for c in "${channels[@]}"; do
+  [[ -n "$c" ]] && b2 join "${c#\#}" >/dev/null 2>&1 || true
+done
+
+demo=(--demo --demo-send-interval "${DEMO_SEND_INTERVAL_MS:-1000}")
+[[ "${DEMO_LOCATION_CHANNELS:-on}" == on ]] && demo+=(--demo-location-channels)
+# Plain HTTP on the loopback: TLS ends at Caddy, the hub's proxy and this one are inside.
+# No access code: only the visitor JupyterHub let in reaches this page.
+B2_WEB_CODE="" b2 web --http --listen "127.0.0.1:$port" --page /opt/b2/page \
+  --allow-host "${DEMO_HOST:?DEMO_HOST, the public name of the demo, is missing}" \
+  --role "${DEMO_ROLE:-admin}" --base-path "${JUPYTERHUB_SERVICE_PREFIX:-/}" \
+  --max-upload-mb "${DEMO_MAX_UPLOAD_MB:-8}" "${demo[@]}" &
+web=$!
+trap 'kill "$node" "$web" 2>/dev/null || true' EXIT TERM INT
+wait -n "$node" "$web"
