@@ -20,8 +20,11 @@ def env(name, default=None):
 
 # Visitors: a temporary account at the first visit, kept by the hub's cookie.
 c.JupyterHub.authenticator_class = "tmp"
-c.JupyterHub.bind_url = "http://0.0.0.0:8000"
-c.JupyterHub.hub_ip = "0.0.0.0"
+# Where the hub listens: the administrator's choice (DEMO_HUB_BIND_URL, DEMO_HUB_IP);
+# by default every interface of the container, IPv6 first when the network has it
+# (an empty host). B2 never imposes one address (owner's rule, 2026-11-30).
+c.JupyterHub.bind_url = env("DEMO_HUB_BIND_URL", "http://:8000")
+c.JupyterHub.hub_ip = env("DEMO_HUB_IP", "")
 c.JupyterHub.hub_connect_ip = env("DEMO_HUB_NAME", "hub")
 c.JupyterHub.template_paths = ["/srv/jupyterhub/templates"]
 c.JupyterHub.cookie_max_age_days = float(env("DEMO_COOKIE_DAYS", "1"))
@@ -70,6 +73,8 @@ passed = [
     "DEMO_SEND_INTERVAL_MS",
     "DEMO_MAX_UPLOAD_MB",
     "DEMO_NICKNAME",
+    "DEMO_PROXY_IP",
+    "DEMO_WEB_LISTEN",
 ]
 c.DockerSpawner.environment = {k: os.environ[k] for k in passed if k in os.environ}
 # The demo's one Tor client (compose.yaml), unless demo.env names another proxy.
