@@ -55,7 +55,13 @@ jobs:
           platforms: linux/amd64,linux/arm64
           build-args: RELEASE_TAG=${{ steps.release.outputs.tag }}
           push: true
-          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=NodusRetis web demo: one visitor's NodusRetis, from the published release. Install and use: https://github.com/wvmscs/nodusretis-org/blob/main/demo/README.md
+          # ghcr.io shows the description of a multi-platform image from its index.
+          annotations: |
+            index:org.opencontainers.image.description=NodusRetis web demo: one visitor's NodusRetis, from the published release. Install and use: https://github.com/wvmscs/nodusretis-org/blob/main/demo/README.md
+            index:org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: |
             ghcr.io/wvmscs/nodusretis-demo:${{ steps.release.outputs.tag }}
             ghcr.io/wvmscs/nodusretis-demo:latest
@@ -68,7 +74,13 @@ jobs:
           platforms: linux/amd64,linux/arm64
           build-args: RELEASE_TAG=${{ steps.release.outputs.tag }}
           push: true
-          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=NodusRetis web demo: the HTTPS entrance (Caddy). Install and use: https://github.com/wvmscs/nodusretis-org/blob/main/demo/README.md
+          # ghcr.io shows the description of a multi-platform image from its index.
+          annotations: |
+            index:org.opencontainers.image.description=NodusRetis web demo: the HTTPS entrance (Caddy). Install and use: https://github.com/wvmscs/nodusretis-org/blob/main/demo/README.md
+            index:org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: |
             ghcr.io/wvmscs/nodusretis-demo-caddy:${{ steps.release.outputs.tag }}
             ghcr.io/wvmscs/nodusretis-demo-caddy:latest
@@ -78,7 +90,13 @@ jobs:
           context: demo/hub
           platforms: linux/amd64,linux/arm64
           push: true
-          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=NodusRetis web demo: the hub that starts one NodusRetis per visitor (JupyterHub). Install and use: https://github.com/wvmscs/nodusretis-org/blob/main/demo/README.md
+          # ghcr.io shows the description of a multi-platform image from its index.
+          annotations: |
+            index:org.opencontainers.image.description=NodusRetis web demo: the hub that starts one NodusRetis per visitor (JupyterHub). Install and use: https://github.com/wvmscs/nodusretis-org/blob/main/demo/README.md
+            index:org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: |
             ghcr.io/wvmscs/nodusretis-demo-hub:${{ steps.release.outputs.tag }}
             ghcr.io/wvmscs/nodusretis-demo-hub:latest
@@ -88,7 +106,13 @@ jobs:
           context: demo/tor
           platforms: linux/amd64,linux/arm64
           push: true
-          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=NodusRetis web demo: the Tor client shared by the visitors. Install and use: https://github.com/wvmscs/nodusretis-org/blob/main/demo/README.md
+          # ghcr.io shows the description of a multi-platform image from its index.
+          annotations: |
+            index:org.opencontainers.image.description=NodusRetis web demo: the Tor client shared by the visitors. Install and use: https://github.com/wvmscs/nodusretis-org/blob/main/demo/README.md
+            index:org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: |
             ghcr.io/wvmscs/nodusretis-demo-tor:${{ steps.release.outputs.tag }}
             ghcr.io/wvmscs/nodusretis-demo-tor:latest
