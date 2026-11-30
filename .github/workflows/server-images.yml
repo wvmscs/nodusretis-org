@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The images of our servers, pushed to ghcr.io: the Nostr relay (nostr-rs-relay with the
+# additions of B2) and the Blossom server blossom2-rs. Their source is the private
+# repository wvmscs/nodus-challenges, read with the secret NODUS_CHALLENGES_TOKEN (a
+# fine-grained token: Contents read-only on that repository). Started by hand. A
+# GitHub-hosted runner of this public repository: free. The server only pulls the images
+# (servers/compose.yaml): nothing is cloned or compiled there.
+name: Server images
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit or branch of wvmscs/nodus-challenges"
+        default: main
+      platforms:
+        description: "Platforms (arm64 is built through QEMU: slow)"
+        default: "linux/amd64,linux/arm64"
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: server-images
+  cancel-in-progress: false
+
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: wvmscs/nodus-challenges
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.NODUS_CHALLENGES_TOKEN }}
+          path: src
+      - name: Version
+        id: version
+        run: echo "commit=$(git -C src rev-parse --short=12 HEAD)" >>"$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Relay
+        uses: docker/build-push-action@v6
+        with:
+          context: src
+          platforms: ${{ inputs.platforms }}
+          push: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.version.outputs.commit }}
+            org.opencontainers.image.description=NodusRetis Nostr relay (nostr-rs-relay with the additions of B2). Install and use: https://github.com/wvmscs/nodusretis-org/blob/main/servers/README.md
+          annotations: |
+            index:org.opencontainers.image.description=NodusRetis Nostr relay (nostr-rs-relay with the additions of B2). Install and use: https://github.com/wvmscs/nodusretis-org/blob/main/servers/README.md
+            index:org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          tags: |
+            ghcr.io/wvmscs/nodusretis-relay:${{ steps.version.outputs.commit }}
+            ghcr.io/wvmscs/nodusretis-relay:latest
+      - name: Blossom
+        uses: docker/build-push-action@v6
+        with:
+          context: src/blossom2-rs
+          platforms: ${{ inputs.platforms }}
+          push: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.version.outputs.commit }}
+            org.opencontainers.image.description=NodusRetis Blossom server (blossom2-rs): the files of the B2 nodes, encrypted. Install and use: https://github.com/wvmscs/nodusretis-org/blob/main/servers/README.md
+          annotations: |
+            index:org.opencontainers.image.description=NodusRetis Blossom server (blossom2-rs): the files of the B2 nodes, encrypted. Install and use: https://github.com/wvmscs/nodusretis-org/blob/main/servers/README.md
+            index:org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          tags: |
+            ghcr.io/wvmscs/nodusretis-blossom:${{ steps.version.outputs.commit }}
+            ghcr.io/wvmscs/nodusretis-blossom:latest
