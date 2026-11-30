@@ -7,82 +7,93 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 Version anglaise : [`README.md`](README.md).
 
-Essayer NodusRetis dans un navigateur, sans rien installer. Chaque visiteur reçoit son
-propre NodusRetis pour quelques minutes, puis il est effacé. La démo montre toujours la
-dernière version publiée.
+Essayez NodusRetis dans votre navigateur, sans rien installer. Chaque visiteur reçoit son
+propre NodusRetis pour quelques minutes.
 
 ## Ce que la démo montre
 
-Le vrai NodusRetis, celui des applications publiées, dans un navigateur :
+NodusRetis est une messagerie sans serveur central, entièrement distribuée :
 
-- **Pas de compte.** Ni nom, ni numéro de téléphone, ni adresse e-mail : chaque visiteur
-  reçoit en entrant une identité nouvelle, à lui.
-- **Des discussions de groupe** dans des canaux publics, avec les autres visiteurs et avec
-  les personnes qui utilisent les applications NodusRetis.
-- **Des canaux de lieu**, partagés avec les personnes qui utilisent les applications
-  bitchat près de ce lieu.
-- **Des messages privés**, chiffrés : seul le correspondant peut les lire.
-- **Par Tor** : les relais ne voient pas l'adresse d'où partent les messages.
-- **Le bouton panique** : il efface vraiment l'identité et les messages.
+- **Pas de compte.** On ne vous demande ni nom, ni numéro de téléphone, ni adresse e-mail.
+  En entrant, vous recevez une identité nouvelle, rien qu'à vous.
+- **Des discussions de groupe publiques, privées ou sur invitation**, avec les autres
+  visiteurs et avec les personnes qui utilisent les applications NodusRetis.
+- **Des discussions publiques autour d'un lieu**, avec les personnes qui utilisent les
+  applications bitchat, Airhop, Agnostr, NodusRetis… près de ce lieu.
+- **Des messages privés.** Seul votre correspondant peut les lire.
 
-Ce que la démo ne montre pas : le réseau Bluetooth entre téléphones et ordinateurs
-proches, qui demande les applications.
+Ce que la démo ne montre pas :
 
-## Composants
+- les messages qui passent d'un téléphone à l'autre par Bluetooth, sans Internet. Pour
+  cela, il vous faut l'application sur votre smartphone ;
+- les interactions avec des agents IA, via le serveur MCP intégré ;
+- l'intégration avec le réseau décentralisé Matrix (en cours de développement) ;
+- les petits objets connectés en Bluetooth, LoRa ou Wi-Fi direct, à base de
+  microcontrôleurs ESP32 ou autres.
 
-| Composant | Rôle |
-| --- | --- |
-| Entrée (Caddy) | l'adresse web en HTTPS, la page d'entrée (conditions d'utilisation, adresse de signalement) |
-| JupyterHub | reçoit les visiteurs, démarre un NodusRetis par visiteur, limite leur nombre, efface chacun après `DEMO_MAX_AGE_SECONDS` |
-| Un NodusRetis par visiteur | le `b2` publié et sa page web, avec une identité nouvelle ; seulement les relais du projet, réglages verrouillés |
-| Tor | un client pour tous les visiteurs, chacun avec ses propres circuits |
-| Images | construites par GitHub à chaque version publiée, depuis son `NodusRetis-linux.sh` (signature vérifiée), sur ghcr.io |
+## Comment la démo est organisée
 
-Le tout tourne dans Docker, sans root.
+- **Une page d'entrée** présente la démo, ses conditions d'utilisation et l'adresse où
+  signaler un message.
+- **Un accueil** donne à chaque visiteur sa propre instance NodusRetis, contrôle le nombre
+  de visiteurs simultanés afin de garantir une bonne expérience, puis arrête et efface
+  l'instance après quelques minutes.
+- **Le NodusRetis de chaque visiteur** est celui de la version publiée. Certains réglages
+  sont toutefois restreints.
 
-## Installer
+## L'installer
 
-Sur un ordinateur Linux (amd64 ou arm64), dans le compte qui fera tourner la démo (pas
-root) :
+La démonstration fonctionne sur serveurs Linux amd64 ou arm64 (Raspberry Pi par exemple).
+
+Il faut disposer d'un nom de domaine valide (par exemple `demo.nodusretis.org`), dirigé
+vers ce serveur.
+
+Dans le compte qui fera tourner la démo, tapez ces deux lignes :
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo/install.sh
-bash install.sh --host demo.example.org --contact abuse@example.org
+bash install.sh --host demo.nodusretis.org --contact abuse@nodusretis.org
 ```
 
-- `--host` : l'adresse web de la démo. Faites pointer ce nom vers l'ordinateur.
-- `--contact` : l'adresse où les visiteurs signalent un message.
+La démo s'ouvre ensuite à l'adresse https://demo.nodusretis.org/.
 
-Le script installe Docker pour ce compte s'il n'y est pas (sans root), puis démarre la
-démo. Ouvrez `https://demo.example.org/`.
+Pour mettre la démo à jour, relancez simplement la deuxième ligne.
 
-## Mettre à jour
+### L'installer sans le script
 
-Relancez la même commande. Vos réglages sont gardés.
+Dans le compte qui fera tourner la démo :
 
-## Réglages
+```bash
+# Docker et son greffon compose
+curl -fsSL https://get.docker.com/rootless | sh
 
-Les réglages sont dans `~/.config/nodusretis-demo/demo.env`. Modifiez-les, puis relancez
-`bash install.sh`. Les principaux :
+export PATH="$HOME/bin:$PATH" DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+mkdir -p ~/.docker/cli-plugins
+curl -fsSL -o ~/.docker/cli-plugins/docker-compose \
+  "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)"
+chmod +x ~/.docker/cli-plugins/docker-compose
 
-| Réglage | Par défaut | Rôle |
-| --- | --- | --- |
-| `DEMO_MAX_INSTANCES` | 50 | combien de visiteurs en même temps |
-| `DEMO_MAX_AGE_SECONDS` | 300 | combien de temps un visiteur garde son NodusRetis |
-| `DEMO_HTTP_PORT`, `DEMO_HTTPS_PORT` | 80, 443 | les ports, si l'ordinateur refuse 80 et 443 aux comptes |
-| `DEMO_VERSION` | latest | une version à montrer au lieu de la dernière, par exemple `snapshot_0.32` |
 
-## Signalement
+# Fichiers et réglages de la démo
+base=https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo
+curl -fsSLO "$base/compose.yaml"
+curl -fsSL -o demo.env "$base/demo.env.example"
+sed -i -e "s|^DEMO_HOST=.*|DEMO_HOST=demo.votredomaine.fr|" \
+  -e "s|^DEMO_REPORT_CONTACT=.*|DEMO_REPORT_CONTACT=abuse@votredomaine.fr|" \
+  -e "s|^DEMO_ENV_FILE=.*|DEMO_ENV_FILE=$PWD/demo.env|" \
+  -e "s|^DOCKER_SOCK=.*|DOCKER_SOCK=/run/user/$(id -u)/docker.sock|" demo.env
 
-Un visiteur signale un message avec l'empreinte de son auteur. Pour arrêter le
-NodusRetis de ce visiteur :
+# Démarrage
+docker compose --env-file demo.env up -d
 
-```sh
-nodusretis-demo-stop-instance "9F8B 5275 74E3"
+# fonctionnement permanent
+sudo loginctl enable-linger "$USER"
 ```
 
-## Arrêter
+Mise à jour :
 
 ```sh
-bash install.sh --uninstall
+docker compose --env-file demo.env pull
+docker pull ghcr.io/wvmscs/nodusretis-demo:latest
+docker compose --env-file demo.env up -d
 ```
