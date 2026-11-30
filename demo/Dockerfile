@@ -7,9 +7,13 @@
 # root of this repository). Built from the repository's root:
 #   docker build -f demo/Dockerfile --target instance --build-arg RELEASE_TAG=<tag> .
 #   docker build -f demo/Dockerfile --target caddy    --build-arg RELEASE_TAG=<tag> .
+# For another architecture (--platform linux/arm64 on an amd64 machine), no program of
+# that architecture runs: every RUN step runs on the build machine ($BUILDPLATFORM) and
+# fetches the target's files (b2, Python wheels), which are only copied into the image.
+# So no QEMU is needed.
 
 # --- The release, checked and unpacked.
-FROM docker.io/library/debian:trixie-slim AS release
+FROM --platform=$BUILDPLATFORM docker.io/library/debian:trixie-slim AS release
 ARG RELEASE_TAG
 ARG RELEASE_REPO=wvmscs/nodusretis-org
 ARG SIGNER_FINGERPRINT=9934918FAC077C3D02BFFF1D405354B48708C96F
@@ -39,14 +43,29 @@ RUN set -eu; \
     test -f /release/page/index.html; \
     rm -rf payload NodusRetis-linux.sh
 
-# --- One instance per visitor: a B2 node (`b2 run`) and its page (`b2 web`), behind
-# jhsingle-native-proxy, which lets in only the JupyterHub user the instance belongs to.
-FROM docker.io/library/python:3.13-slim-trixie AS instance
-# The hub's single-user side (JupyterHub's OAuth with the hub) and the proxy in front of
-# `b2 web`; the version of jupyterhub follows the hub's.
+# --- Python packages of an instance, for the target architecture: pip of the build
+# machine fetches the target's wheels (--platform), nothing of the target runs. The
+# version of jupyterhub follows the hub's.
+FROM docker.io/library/python:3.13-slim-trixie AS instance-base
+FROM --platform=$BUILDPLATFORM docker.io/library/python:3.13-slim-trixie AS instance-py
+ARG TARGETARCH
 ARG JUPYTERHUB_VERSION=5.3.0
-RUN pip install --no-cache-dir "jupyterhub==${JUPYTERHUB_VERSION}" jhsingle-native-proxy==0.8.3 \
-    && useradd --uid 1000 --create-home --shell /usr/sbin/nologin visitor
+COPY demo/pip-target.sh /usr/local/bin/pip-target
+RUN pip-target "$TARGETARCH" /py "jupyterhub==${JUPYTERHUB_VERSION}" jhsingle-native-proxy==0.8.3
+# The account `visitor` (uid 1000), added to the target image's own files.
+COPY --from=instance-base /etc/passwd /etc/group /accounts/etc/
+RUN echo 'visitor:x:1000:1000::/home/visitor:/usr/sbin/nologin' >>/accounts/etc/passwd \
+    && echo 'visitor:x:1000:' >>/accounts/etc/group \
+    && install -d -o 1000 -g 1000 /accounts/home/visitor
+
+# --- One instance per visitor: a B2 node (`b2 run`) and its page (`b2 web`), behind
+# jhsingle-native-proxy, which lets in only the JupyterHub user the instance belongs to:
+# the hub's single-user side (JupyterHub's OAuth with the hub) and the proxy in front of
+# `b2 web`.
+FROM instance-base AS instance
+COPY --from=instance-py /py/lib/ /usr/local/lib/python3.13/site-packages/
+COPY --from=instance-py /py/bin/ /usr/local/bin/
+COPY --from=instance-py /accounts/ /
 COPY --from=release /release/b2 /opt/b2/b2
 COPY --from=release /release/page /opt/b2/page
 COPY demo/instance/start.sh /opt/b2/start.sh
