@@ -11,6 +11,23 @@ Try NodusRetis in a web browser, with nothing to install. Each visitor gets thei
 NodusRetis for a few minutes, then it is deleted. The demo always runs the latest
 published release.
 
+## What the demo shows
+
+The real NodusRetis, the one in the published apps, in a web browser:
+
+- **No account.** No name, phone number or e-mail address: each visitor gets a new
+  identity of their own when they come in.
+- **Group discussions** in public channels, with the other visitors and with the people
+  who use the NodusRetis apps.
+- **Location channels**, shared with the people who use the bitchat apps nearby that
+  place.
+- **Private messages**, encrypted: only the correspondent can read them.
+- **Through Tor**: the relays do not see the address the messages come from.
+- **The panic button**: it really wipes the identity and the messages.
+
+What the demo does not show: the Bluetooth mesh between nearby phones and computers,
+which needs the apps.
+
 ## Install
 
 On a Linux computer (amd64 or arm64), in the account that will run the demo (not root):

@@ -11,6 +11,23 @@ Essayer NodusRetis dans un navigateur, sans rien installer. Chaque visiteur reç
 propre NodusRetis pour quelques minutes, puis il est effacé. La démo montre toujours la
 dernière version publiée.
 
+## Ce que la démo montre
+
+Le vrai NodusRetis, celui des applications publiées, dans un navigateur :
+
+- **Pas de compte.** Ni nom, ni numéro de téléphone, ni adresse e-mail : chaque visiteur
+  reçoit en entrant une identité nouvelle, à lui.
+- **Des discussions de groupe** dans des canaux publics, avec les autres visiteurs et avec
+  les personnes qui utilisent les applications NodusRetis.
+- **Des canaux de lieu**, partagés avec les personnes qui utilisent les applications
+  bitchat près de ce lieu.
+- **Des messages privés**, chiffrés : seul le correspondant peut les lire.
+- **Par Tor** : les relais ne voient pas l'adresse d'où partent les messages.
+- **Le bouton panique** : il efface vraiment l'identité et les messages.
+
+Ce que la démo ne montre pas : le réseau Bluetooth entre téléphones et ordinateurs
+proches, qui demande les applications.
+
 ## Installer
 
 Sur un ordinateur Linux (amd64 ou arm64), dans le compte qui fera tourner la démo (pas
