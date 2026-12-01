@@ -29,12 +29,19 @@ Résultat :
 <racine>/
 ├── compose.yaml
 ├── nostr-relay/
-│   ├── config.toml      configuration du relais
-│   └── data/            base de données du relais
+│   ├── config.toml
+│   └── data/
 └── blossom2/
-    ├── config.env       configuration du serveur Blossom
-    └── data/            fichiers et registre du serveur Blossom
+    ├── config.env
+    └── data/
 ```
+
+| Fichier | Contenu |
+| --- | --- |
+| `nostr-relay/config.toml` | configuration du relais |
+| `nostr-relay/data/` | base de données du relais |
+| `blossom2/config.env` | configuration du serveur Blossom |
+| `blossom2/data/` | fichiers et registre du serveur Blossom |
 
 Chaque exemple donne tous les réglages, leur valeur par défaut et leur sens. Dans
 `nostr-relay/config.toml`, `[info]` nomme le relais. Dans `blossom2/config.env`,

@@ -33,12 +33,19 @@ Result:
 <root>/
 ├── compose.yaml
 ├── nostr-relay/
-│   ├── config.toml      configuration of the relay
-│   └── data/            database of the relay
+│   ├── config.toml
+│   └── data/
 └── blossom2/
-    ├── config.env       configuration of the Blossom server
-    └── data/            files and register of the Blossom server
+    ├── config.env
+    └── data/
 ```
+
+| File | Contents |
+| --- | --- |
+| `nostr-relay/config.toml` | configuration of the relay |
+| `nostr-relay/data/` | database of the relay |
+| `blossom2/config.env` | configuration of the Blossom server |
+| `blossom2/data/` | files and register of the Blossom server |
 
 Each example gives every setting, its default value and its meaning. In
 `nostr-relay/config.toml`, `[info]` names the relay. In `blossom2/config.env`,
