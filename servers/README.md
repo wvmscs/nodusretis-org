@@ -30,11 +30,14 @@ curl -fsSL -o blossom2/config.env https://raw.githubusercontent.com/wvmscs/nodus
 Result:
 
 ```
-compose.yaml
-nostr-relay/config.toml   configuration of the relay
-nostr-relay/data/         database of the relay
-blossom2/config.env       configuration of the Blossom server
-blossom2/data/            files and register of the Blossom server
+<root>/
+├── compose.yaml
+├── nostr-relay/
+│   ├── config.toml      configuration of the relay
+│   └── data/            database of the relay
+└── blossom2/
+    ├── config.env       configuration of the Blossom server
+    └── data/            files and register of the Blossom server
 ```
 
 Each example gives every setting, its default value and its meaning. In

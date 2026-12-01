@@ -26,11 +26,14 @@ curl -fsSL -o blossom2/config.env https://raw.githubusercontent.com/wvmscs/nodus
 Résultat :
 
 ```
-compose.yaml
-nostr-relay/config.toml   configuration du relais
-nostr-relay/data/         base de données du relais
-blossom2/config.env       configuration du serveur Blossom
-blossom2/data/            fichiers et registre du serveur Blossom
+<racine>/
+├── compose.yaml
+├── nostr-relay/
+│   ├── config.toml      configuration du relais
+│   └── data/            base de données du relais
+└── blossom2/
+    ├── config.env       configuration du serveur Blossom
+    └── data/            fichiers et registre du serveur Blossom
 ```
 
 Chaque exemple donne tous les réglages, leur valeur par défaut et leur sens. Dans
