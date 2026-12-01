@@ -51,12 +51,9 @@ Each example gives every setting, its default value and its meaning. In
 `nostr-relay/config.toml`, `[info]` names the relay. In `blossom2/config.env`,
 `BLOSSOM2_PUBLIC_URL` and `BLOSSOM2_TRUSTED_PROXY` give the public address and the proxy.
 
-Start (the first two lines give `nostr-relay/data` to the uid 1000 of the relay image and
-`blossom2/data` to the uid 10001 of the Blossom image, once, without sudo):
+Start:
 
 ```sh
-docker compose run --rm --no-deps --user 0 --entrypoint chown nostr_relay 1000:1000 /usr/src/app/db
-docker compose run --rm --no-deps --user 0 --entrypoint chown blossom2 10001:10001 /data
 docker compose up -d
 ```
 
