@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The metrics of the relay and of the Blossom server (GET /metrics, Prometheus text
+# format), next to compose.yaml. To use it, in .env:
+#   COMPOSE_FILE=compose.yaml:compose.metrics.yaml
+# then docker compose up -d. The metrics are never on the ports of the services.
+services:
+  nostr_relay:
+    ports:
+      - "${RELAY_METRICS_PORTS:-40003:9100}"
+    environment:
+      RELAY_METRICS_LISTEN: ":9100"
+
+  blossom2:
+    ports:
+      - "${BLOSSOM2_METRICS_PORTS:-40004:9100}"
+    environment:
+      BLOSSOM2_METRICS_LISTEN: ":9100"

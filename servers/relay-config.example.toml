@@ -131,6 +131,31 @@ description = "A NodusRetis relay."
 #address = ""
 #port = 8080
 
+# Where the relay gives its metrics (GET /metrics, Prometheus text format), same syntax as
+# `listen`. Never on the endpoints of `listen`. RELAY_METRICS_LISTEN (environment) replaces
+# it; compose.metrics.yaml sets it to ":9100". SIGHUP applies a change at once.
+# Default: none: no metrics.
+# The metrics:
+#   nostr_connections_open                 client connections open now
+#   nostr_connections_total                client connections since the start
+#   nostr_subscriptions_open               subscriptions (REQ) open now
+#   nostr_event_queue                      events waiting to be checked and stored
+#   nostr_event_queue_max                  size of that queue
+#   nostr_db_bytes                         size of the database files
+#   nostr_db_connections                   database connections in use
+#   nostr_nip29_groups                     NIP-29 groups
+#   nostr_query_seconds                    time to answer a subscription (histogram)
+#   nostr_filter_seconds                   time of a database query (histogram)
+#   nostr_events_write_seconds             time to store an event (histogram)
+#   nostr_cmd_req_total, nostr_cmd_event_total, nostr_cmd_close_total,
+#   nostr_cmd_auth_total                   commands received
+#   nostr_events_sent_total{source}        events sent to clients
+#   nostr_events_rate_limited_total        events refused by the rate limit
+#   nostr_query_abort_total{reason}        subscriptions stopped
+#   nostr_disconnects_total{reason}        disconnections
+#   nostr_relay_build_info{version,commit} version of the relay (value 1)
+#metrics_listen = ":9100"
+
 # HTTP header that gives the address of the client, when a proxy is in front of the relay:
 # "x-forwarded-for" (nginx, Caddy, HAProxy), "cf-connecting-ip" (Cloudflare).
 # Default: none: the relay uses the address of the connection (that of the proxy).

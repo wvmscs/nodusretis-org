@@ -10,9 +10,10 @@
 # Folders, next to this file (one folder per service, each with its configuration and its
 # data):
 #   compose.yaml
+#   compose.metrics.yaml      optional: the metrics (COMPOSE_FILE in .env)
 #   .env                      optional: versions, ports, RELAY_LISTEN, NIP29_RELAY_SECRET
 #   nostr-relay/config.toml   from relay-config.example.toml
-#   nostr-relay/data/         database of the relay
+#   nostr-relay/data/         database of the relay (uid 1000)
 #   blossom2/config.env       from blossom2-config.example.env
 #   blossom2/data/            files and register of the Blossom server (uid 10001)
 #
@@ -35,6 +36,8 @@ services:
     ports:
       - "${RELAY_PORTS:-40001:8080}"
     volumes:
+      # The image runs as uid 1000. Once, before the first start:
+      #   docker compose run --rm --no-deps --user 0 --entrypoint chown nostr_relay 1000:1000 /usr/src/app/db
       - ./nostr-relay/data:/usr/src/app/db:rw,Z
       - ./nostr-relay/config.toml:/usr/src/app/config.toml:ro,Z
     environment:
