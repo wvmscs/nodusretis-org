@@ -63,6 +63,14 @@ Les réglages du compose (`.env` facultatif) et les écoutes sont décrits dans
   `docker compose kill -s HUP nostr_relay` ;
 - Blossom : `docker compose exec blossom2 blossom2-rs listen <écoutes>`.
 
+## Remerciements
+
+- Le relais est fondé sur [nostr-rs-relay](https://git.sr.ht/~gheartsfield/nostr-rs-relay),
+  de Greg Heartsfield (licence MIT). `relay-config.example.toml` vient de son
+  `config.toml` (licence : [`LICENSE.nostr-rs-relay`](LICENSE.nostr-rs-relay)).
+- Le serveur Blossom (blossom2-rs) utilise
+  [blossom-rs](https://github.com/MonumentalSystems/blossom-rs) (licence MIT).
+
 ## Les images
 
 Chaque image est fabriquée pour `linux/amd64` et `linux/arm64`, seulement à partir du code
