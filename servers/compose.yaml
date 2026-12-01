@@ -7,8 +7,11 @@
 #   docker compose pull && docker compose up -d   # update
 # Where each service listens is the administrator's choice:
 # - on the machine: the "ports" lines;
-# - in the container: RELAY_LISTEN and BLOSSOM2_LISTEN (":8080" = every interface,
-#   IPv6 first; also an address, a name, "iface:eth0:8080", "unix:/path").
+# - in the container: [network] of docker_data/config.toml or RELAY_LISTEN, and
+#   BLOSSOM2_LISTEN (":8080" = every interface, IPv6 first; also an address, a name,
+#   "iface:eth0:8080", "unix:/path").
+# docker_data/config.toml: start from relay-config.example.toml (every setting, its
+# default and its meaning).
 # A change applies without a restart:
 #   relay:   edit docker_data/config.toml ([network] listen), then
 #            docker compose kill -s HUP nostr_relay
@@ -24,7 +27,10 @@ services:
       - ./docker_data/db:/usr/src/app/db:rw,Z
       - ./docker_data/config.toml:/usr/src/app/config.toml:ro,Z
     environment:
-      RELAY_LISTEN: "${RELAY_LISTEN:-:8080}"
+      # Empty: [network] listen of config.toml, else its address and port.
+      RELAY_LISTEN: "${RELAY_LISTEN:-}"
+      # Key of the relay for NIP-29 groups (only read when [nip29] enabled = true).
+      NIP29_RELAY_SECRET: "${NIP29_RELAY_SECRET:-}"
       RUST_LOG: "warn,nostr_rs_relay=info"
     logging:
       driver: json-file

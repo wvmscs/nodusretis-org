@@ -18,11 +18,15 @@ Dans un dossier du serveur, avec [`compose.yaml`](compose.yaml) :
 
 ```sh
 mkdir -p docker_data/db docker_data/blossom2
-cp /chemin/de/votre/config.toml docker_data/config.toml
+curl -fsSL -o docker_data/config.toml https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/relay-config.example.toml
 echo 'BLOSSOM2_PUBLIC_URL=https://blossom.example.org' > .env
 docker compose run --rm --no-deps --user 0 --entrypoint chown blossom2 10001:10001 /data
 docker compose up -d
 ```
+
+`docker_data/config.toml` : la configuration du relais. L'exemple
+[`relay-config.example.toml`](relay-config.example.toml) donne chaque réglage, sa valeur par
+défaut et son sens ; `[info]` nomme le relais.
 
 Mise à jour : `docker compose pull && docker compose up -d`.
 
