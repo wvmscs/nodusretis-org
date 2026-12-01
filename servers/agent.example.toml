@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Settings of nodus-metrics-agent (compose.agent.yaml): metrics-agent/agent.toml.
+# The token is not here: NODUS_METRICS_TOKEN in .env.
+# A change applies at once, without a restart. A wrong file is refused, and the agent keeps
+# its settings (docker compose logs metrics_agent).
+
+# The name of this server in the supervision. You choose it.
+instance = "relay001"
+
+# Time between two readings. Default: 30s.
+interval = "30s"
+
+# How long readings wait when the supervision does not answer. Default: 6h.
+keep = "6h"
+
+[send]
+# The address that you received with the token.
+url = "https://metrics.example.org/api/v1/write"
+# Optional: through a SOCKS proxy (e.g. Tor).
+# proxy = "socks5h://[2001:db8::7]:9050"
+# Time limit of one sending. Default: 20s.
+timeout = "20s"
+
+# One [[target]] per service. Remove the one you do not run.
+# list: the closed list of the metrics that leave
+#   (docker compose run --rm metrics_agent nodus-metrics-agent lists relay).
+
+[[target]]
+job = "relay"
+url = "http://nostr_relay:9100/metrics"
+list = "relay"
+
+[[target]]
+job = "blossom"
+url = "http://blossom2:9100/metrics"
+list = "blossom"

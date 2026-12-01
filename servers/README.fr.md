@@ -79,6 +79,43 @@ Ports publiés : `RELAY_METRICS_PORTS` (défaut `40003:9100`) et `BLOSSOM2_METRI
 `relay-config.example.toml` (`metrics_listen`) et `blossom2-config.example.env`
 (`BLOSSOM2_METRICS_LISTEN`).
 
+## Agent de supervision (facultatif)
+
+Pour un exploitant qui a convenu avec NodusRetis de partager l'état de ses serveurs.
+L'agent n'envoie que les métriques d'une liste fermée : aucune adresse, aucune clé, aucun
+utilisateur. Il n'ouvre aucun port. Vous recevez un jeton et une adresse de NodusRetis.
+
+À côté de `compose.yaml` :
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.agent.yaml
+mkdir -p metrics-agent
+curl -fsSL -o metrics-agent/agent.toml https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/agent.example.toml
+cat >> .env <<'END'
+COMPOSE_FILE=compose.yaml:compose.agent.yaml
+NODUS_METRICS_TOKEN=<le jeton reçu>
+END
+```
+
+Dans `metrics-agent/agent.toml` : `instance` (le nom du serveur) et `[send] url`
+(l'adresse reçue). Puis :
+
+```sh
+docker compose run --rm metrics_agent nodus-metrics-agent show --config /etc/nm/agent.toml
+docker compose up -d
+docker compose logs metrics_agent
+```
+
+Résultat : `show` affiche exactement ce qui quitte le serveur ; le journal dit `started`, sans `not read` ni `sending failed`.
+Avec aussi `compose.metrics.yaml` : `COMPOSE_FILE=compose.yaml:compose.metrics.yaml:compose.agent.yaml`.
+Arrêt : retirer `compose.agent.yaml` de `COMPOSE_FILE`, puis `docker compose up -d --remove-orphans`.
+
+| Variable (`.env`) | Défaut | Sens |
+| --- | --- | --- |
+| `NODUS_METRICS_TOKEN` | aucun (obligatoire) | Le jeton reçu |
+| `METRICS_AGENT_VERSION` | `latest` | Une étiquette d'image |
+| `RELAY_METRICS_LISTEN`, `BLOSSOM2_METRICS_LISTEN` | `:9100` | Où les services donnent leurs métriques dans leur conteneur |
+
 ## Remerciements
 
 - Le relais est fondé sur [nostr-rs-relay](https://git.sr.ht/~gheartsfield/nostr-rs-relay),

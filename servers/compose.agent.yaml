@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The supervision agent of NodusRetis (nodus-metrics-agent), next to compose.yaml. It
+# reads the metrics of the relay and of the Blossom server inside the Docker network,
+# keeps only a closed list, and sends it to the NodusRetis supervision. It opens no port.
+# To use it, in .env:
+#   COMPOSE_FILE=compose.yaml:compose.agent.yaml
+#   NODUS_METRICS_TOKEN=<the token you received>
+# and metrics-agent/agent.toml from agent.example.toml.
+services:
+  nostr_relay:
+    environment:
+      RELAY_METRICS_LISTEN: "${RELAY_METRICS_LISTEN:-:9100}"
+
+  blossom2:
+    environment:
+      BLOSSOM2_METRICS_LISTEN: "${BLOSSOM2_METRICS_LISTEN:-:9100}"
+
+  metrics_agent:
+    image: "ghcr.io/wvmscs/nodus-metrics:${METRICS_AGENT_VERSION:-latest}"
+    restart: unless-stopped
+    command: [nodus-metrics-agent, run, --config, /etc/nm/agent.toml]
+    environment:
+      NODUS_METRICS_TOKEN: "${NODUS_METRICS_TOKEN:?set NODUS_METRICS_TOKEN in .env}"
+    volumes:
+      # A folder, not a file: a file replaced by an editor stays visible to the agent.
+      - ./metrics-agent:/etc/nm:ro,Z
+    logging:
+      driver: json-file
+      options:
+        max-size: 10k
+        max-file: 10
