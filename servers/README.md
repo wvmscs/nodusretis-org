@@ -18,31 +18,45 @@ The server only pulls the images. Nothing is cloned or compiled there.
 
 ## Install
 
-In a folder of the server, with [`compose.yaml`](compose.yaml):
+In an empty folder of the server:
 
 ```sh
-mkdir -p docker_data/db docker_data/blossom2
-curl -fsSL -o docker_data/config.toml https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/relay-config.example.toml
-echo 'BLOSSOM2_PUBLIC_URL=https://blossom.example.org' > .env
+curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.yaml
+mkdir -p relay/data blossom2/data
+curl -fsSL -o relay/config.toml https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/relay-config.example.toml
+curl -fsSL -o blossom2/config.env https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/blossom2-config.example.env
+```
+
+Result:
+
+```
+compose.yaml
+relay/config.toml      configuration of the relay
+relay/data/            database of the relay
+blossom2/config.env    configuration of the Blossom server
+blossom2/data/         files and register of the Blossom server
+```
+
+Each example gives every setting, its default value and its meaning. In
+`relay/config.toml`, `[info]` names the relay. In `blossom2/config.env`,
+`BLOSSOM2_PUBLIC_URL` and `BLOSSOM2_TRUSTED_PROXY` give the public address and the proxy.
+
+Start (the first line gives `blossom2/data` to the uid 10001 of the image, without sudo):
+
+```sh
 docker compose run --rm --no-deps --user 0 --entrypoint chown blossom2 10001:10001 /data
 docker compose up -d
 ```
 
-`docker_data/config.toml`: the configuration of the relay. The example
-[`relay-config.example.toml`](relay-config.example.toml) gives every setting, its default
-value and its meaning; `[info]` names the relay.
-
 Update: `docker compose pull && docker compose up -d`.
 
-## Settings (`.env`)
+## Settings of compose.yaml (optional `.env`)
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `BLOSSOM2_PUBLIC_URL` | none (required) | Public address of the Blossom server, behind the HTTPS front |
 | `RELAY_PORTS`, `BLOSSOM2_PORTS` | `40001:8080`, `40002:8000` | Where the machine publishes each service (Docker `ports`) |
-| `RELAY_LISTEN`, `BLOSSOM2_LISTEN` | empty (`[network]` of `config.toml`, port 8080), `:8000` | Where each service listens in its container |
+| `RELAY_LISTEN` | empty (`[network]` of `relay/config.toml`) | Where the relay listens in its container |
 | `NIP29_RELAY_SECRET` | empty | Key of the relay for NIP-29 groups (64 hex characters) |
-| `BLOSSOM2_TRUSTED_PROXY` | `*` | Addresses of the HTTPS front whose `X-Forwarded-For` is read |
 | `RELAY_VERSION`, `BLOSSOM_VERSION` | `latest` | An image tag (a commit of the source) |
 
 ## Where a service listens
@@ -51,7 +65,7 @@ The administrator chooses: an IP address, a name, `:port` (every interface, IPv6
 `iface:eth0:port`, `unix:/path`, several separated by commas. A change applies without a
 restart:
 
-- relay: edit `[network] listen` in `docker_data/config.toml`, then
+- relay: edit `[network] listen` in `relay/config.toml`, then
   `docker compose kill -s HUP nostr_relay`;
 - Blossom: `docker compose exec blossom2 blossom2-rs listen <endpoints>`.
 

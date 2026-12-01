@@ -3,18 +3,26 @@
 #
 # The Nostr relay and the Blossom server, from their images on ghcr.io. Nothing is cloned
 # or compiled here.
-#   docker compose up -d                      # start
+#
+# Folders, next to this file (one folder per service, each with its configuration and its
+# data):
+#   compose.yaml
+#   .env                  optional: versions, ports, RELAY_LISTEN, NIP29_RELAY_SECRET
+#   relay/config.toml     from relay-config.example.toml
+#   relay/data/           database of the relay
+#   blossom2/config.env   from blossom2-config.example.env
+#   blossom2/data/        files and register of the Blossom server (uid 10001)
+#
+#   docker compose up -d                          # start
 #   docker compose pull && docker compose up -d   # update
+#
 # Where each service listens is the administrator's choice:
-# - on the machine: the "ports" lines;
-# - in the container: [network] of docker_data/config.toml or RELAY_LISTEN, and
-#   BLOSSOM2_LISTEN (":8080" = every interface, IPv6 first; also an address, a name,
-#   "iface:eth0:8080", "unix:/path").
-# docker_data/config.toml: start from relay-config.example.toml (every setting, its
-# default and its meaning).
+# - on the machine: the "ports" lines (RELAY_PORTS, BLOSSOM2_PORTS);
+# - in the container: [network] of relay/config.toml (or RELAY_LISTEN), and
+#   BLOSSOM2_LISTEN of blossom2/config.env (":8080" = every interface, IPv6 first; also
+#   an address, a name, "iface:eth0:8080", "unix:/path").
 # A change applies without a restart:
-#   relay:   edit docker_data/config.toml ([network] listen), then
-#            docker compose kill -s HUP nostr_relay
+#   relay:   edit relay/config.toml, then docker compose kill -s HUP nostr_relay
 #   blossom: docker compose exec blossom2 blossom2-rs listen <endpoints>
 services:
   nostr_relay:
@@ -24,10 +32,10 @@ services:
     ports:
       - "${RELAY_PORTS:-40001:8080}"
     volumes:
-      - ./docker_data/db:/usr/src/app/db:rw,Z
-      - ./docker_data/config.toml:/usr/src/app/config.toml:ro,Z
+      - ./relay/data:/usr/src/app/db:rw,Z
+      - ./relay/config.toml:/usr/src/app/config.toml:ro,Z
     environment:
-      # Empty: [network] listen of config.toml, else its address and port.
+      # Empty: [network] of relay/config.toml.
       RELAY_LISTEN: "${RELAY_LISTEN:-}"
       # Key of the relay for NIP-29 groups (only read when [nip29] enabled = true).
       NIP29_RELAY_SECRET: "${NIP29_RELAY_SECRET:-}"
@@ -44,20 +52,14 @@ services:
     restart: unless-stopped
     ports:
       - "${BLOSSOM2_PORTS:-40002:8000}"
+    # Every setting of the Blossom server (BLOSSOM2_PUBLIC_URL is required).
+    env_file:
+      - ./blossom2/config.env
     volumes:
       # The image runs as uid 10001. Once, before the first start:
       #   docker compose run --rm --no-deps --user 0 --entrypoint chown blossom2 10001:10001 /data
-      - ./docker_data/blossom2:/data:rw,Z
+      - ./blossom2/data:/data:rw,Z
     environment:
-      BLOSSOM2_LISTEN: "${BLOSSOM2_LISTEN:-:8000}"
-      # The public address, behind the HTTPS front (required).
-      BLOSSOM2_PUBLIC_URL: "${BLOSSOM2_PUBLIC_URL:?set BLOSSOM2_PUBLIC_URL in .env}"
-      # The addresses of the HTTPS front whose X-Forwarded-For is read; "*" only when
-      # nothing but the front reaches the port.
-      BLOSSOM2_TRUSTED_PROXY: "${BLOSSOM2_TRUSTED_PROXY:-*}"
-      BLOSSOM2_MAX_TOTAL_GB: "${BLOSSOM2_MAX_TOTAL_GB:-50}"
-      BLOSSOM2_MAX_FILE_MIB: "${BLOSSOM2_MAX_FILE_MIB:-32}"
-      BLOSSOM2_KEEP_DAYS: "${BLOSSOM2_KEEP_DAYS:-14}"
       RUST_LOG: info
     logging:
       driver: json-file

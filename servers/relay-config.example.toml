@@ -3,7 +3,7 @@
 #
 # Configuration of the NodusRetis Nostr relay (image ghcr.io/wvmscs/nodusretis-relay).
 #
-# With compose.yaml, this file is docker_data/config.toml. The relay reads it at start,
+# With compose.yaml, this file is relay/config.toml. The relay reads it at start,
 # and again on `docker compose kill -s HUP nostr_relay`.
 #
 # Each setting shows its default value. A line that starts with `#` is not read: the
@@ -57,7 +57,7 @@ description = "A NodusRetis relay."
 #engine = "sqlite"
 
 # Folder of the SQLite files.
-# Default: ".". The image replaces it with /usr/src/app/db (docker_data/db on the machine).
+# Default: ".". The image replaces it with /usr/src/app/db (relay/data on the machine).
 #data_directory = "."
 
 # Database in memory, lost when the relay stops. sqlite only.
@@ -359,7 +359,7 @@ By using this service, you agree:
 #enabled = false
 
 # File of the records. Required when enabled. In a container, put it in /usr/src/app/db
-# (docker_data/db on the machine).
+# (relay/data on the machine).
 # Default: none.
 #log_path = "/usr/src/app/db/observation.jsonl"
 
