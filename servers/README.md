@@ -66,7 +66,7 @@ Update: `docker compose pull && docker compose up -d`.
 | --- | --- | --- |
 | `RELAY_PORTS`, `BLOSSOM2_PORTS` | `40001:8080`, `40002:8000` | Where the machine publishes each service (Docker `ports`) |
 | `RELAY_LISTEN` | empty (`[network]` of `nostr-relay/config.toml`) | Where the relay listens in its container |
-| `NIP29_RELAY_SECRET` | empty | Key of the relay for NIP-29 groups (64 hex characters) |
+| `NIP29_RELAY_SECRET` | empty: made at the first start, kept in `nostr-relay/data/nip29.key` | Key of the relay for NIP-29 groups (nsec or 64 hex characters) |
 | `RELAY_VERSION`, `BLOSSOM_VERSION` | `latest` | An image tag (a commit of the source) |
 
 ## Where a service listens
