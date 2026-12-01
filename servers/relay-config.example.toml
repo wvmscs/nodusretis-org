@@ -1,0 +1,399 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Configuration of the NodusRetis Nostr relay (image ghcr.io/wvmscs/nodusretis-relay).
+#
+# With compose.yaml, this file is nostr-relay/config.toml. The relay reads it at start,
+# and again on `docker compose kill -s HUP nostr_relay`.
+#
+# Each setting shows its default value. A setting line that starts with `#` gives the
+# default value. A section may stay empty.
+#
+# Settings that only the environment gives (never this file):
+#   RELAY_LISTEN         where the relay listens; replaces [network] listen.
+#   NIP29_RELAY_SECRET   key of the relay for NIP-29 groups (64 hex characters).
+
+[info]
+# The public address of the relay, as the clients write it (NIP-11).
+# Default: none. Required for NIP-42 authentication and NIP-29 private groups.
+relay_url = "wss://relay.example.org/"
+
+# Name shown to the clients (NIP-11).
+# Default: "Unnamed nostr-rs-relay".
+name = "relay.example.org"
+
+# Description shown to the clients (NIP-11). "\n" starts a new line.
+# Default: none.
+description = "A NodusRetis relay."
+
+# Public key of the administrator, 32-byte hex (not npub).
+# Default: none.
+#pubkey = "0c2d168a4ae8ca58c9f1ab237b5df682599c6c7ab74307ea8b05684b60405d41"
+
+# Contact of the administrator (URI).
+# Default: none.
+#contact = "mailto:contact@example.org"
+
+# Favicon file (ICO format), relative to the folder of the relay.
+# Default: none.
+#favicon = "favicon.ico"
+
+# Address of the relay's icon (NIP-11).
+# Default: none.
+#relay_icon = "https://example.org/icon.png"
+
+# HTML page that the relay shows to a web browser.
+# Default: none (a short built-in text).
+#relay_page = "index.html"
+
+[diagnostics]
+# Tokio tracing, for tokio-console.
+# Default: false.
+#tracing = false
+
+[database]
+# Database engine: "sqlite" or "postgres" (postgres is experimental).
+# Default: "sqlite".
+#engine = "sqlite"
+
+# Folder of the SQLite files.
+# Default: ".". The image replaces it with /usr/src/app/db (nostr-relay/data on the machine).
+#data_directory = "."
+
+# Database in memory, lost when the relay stops. sqlite only.
+# Default: false.
+#in_memory = false
+
+# SQLite reader connections: minimum and maximum. max_conn: about the number of cores.
+# min_conn must not be greater than max_conn.
+# Default: 4 and 8.
+#min_conn = 4
+#max_conn = 8
+
+# Connection string. Required for postgres; not used by sqlite.
+# Default: "".
+#connection = "postgresql://postgres:nostr@db.example.org:5432/nostr"
+
+# Connection string for writes, for a postgres cluster that separates reads and writes.
+# Default: none (writes use `connection`).
+#connection_write = "postgresql://postgres:nostr@db-write.example.org:5432/nostr"
+
+[logging]
+# Folder of log files, one file per day.
+# Default: none: the log goes to the standard output (`docker compose logs nostr_relay`).
+# The amount of log is set by the RUST_LOG variable of compose.yaml.
+#folder_path = "./log"
+
+# Prefix of the log files.
+# Default: none ("nostr-relay" is the usual value).
+#file_prefix = "nostr-relay"
+
+[grpc]
+# External event admission server (gRPC, schema proto/nauthz.proto of the relay sources).
+# If the server cannot be reached, events are accepted.
+# Default: none (no admission server).
+#event_admission_server = "http://admission.example.org:50051"
+
+# Shown in NIP-11: the admission server refuses writes for other reasons than spam.
+# Default: false.
+#restricts_write = false
+
+# Longest wait for one verdict of the admission server, in milliseconds. Past it, the event
+# is accepted, as when the server cannot be reached.
+# Default: 2000.
+#admission_timeout_ms = 2000
+
+[network]
+# Where the relay listens. Several endpoints are separated by commas:
+#   "[2001:db8::1]:8080"     this IPv6 address
+#   "192.0.2.1:8080"         this IPv4 address
+#   "relay.example:8080"     every address of the name, IPv6 first
+#   ":8080"                  every interface: [::], then 0.0.0.0
+#   "iface:eth0:8080"        every address of the interface eth0, IPv6 first
+#   "unix:/run/relay.sock"   a Unix socket (mode 0600; "?mode=660" to change it)
+# RELAY_LISTEN (environment) replaces it. SIGHUP applies a change at once.
+# In a container, the port is the one that the "ports" line of compose.yaml publishes (8080).
+# Default: none: `address` and `port` are used.
+#listen = ":8080"
+
+# Without `listen` and RELAY_LISTEN: this address and this port. An IPv6 address may have
+# brackets or not. Empty, "0.0.0.0" or "::": every interface, IPv6 first, then IPv4.
+# Default: "" and 8080.
+#address = ""
+#port = 8080
+
+# HTTP header that gives the address of the client, when a proxy is in front of the relay:
+# "x-forwarded-for" (nginx, Caddy, HAProxy), "cf-connecting-ip" (Cloudflare).
+# Default: none: the relay uses the address of the connection (that of the proxy).
+remote_ip_header = "x-forwarded-for"
+
+# Interval between two WebSocket pings, in seconds.
+# Default: 300.
+#ping_interval_seconds = 300
+
+[options]
+# Refuse events dated more than this number of seconds in the future.
+# Default: none (any date). Recommended: 1800.
+reject_future_seconds = 1800
+
+[limits]
+# Stored events per second, for the whole relay, averaged over one minute. Ephemeral events
+# (kinds 20000 to 29999) are never stored and do not count. An event over the limit is
+# refused at once with ["OK", <id>, false, "rate-limited: ..."] (NIP-01).
+# Default: none or 0 (no limit). Recommended for a public relay: a low value, such as 5.
+messages_per_sec = 5
+
+# Ephemeral events per second, for the whole relay, averaged over one minute. Over the limit:
+# "rate-limited:".
+# Default: none or 0 (no limit).
+#ephemeral_messages_per_sec = 0
+
+# Events of one connection that wait for their OK. Past this number, a new event of this
+# connection is refused at once with "rate-limited:". One fast client cannot fill the queue
+# of all the others.
+# Default: 128.
+#max_inflight_events_per_conn = 128
+
+# Events checked at the same time before they are stored or broadcast (NIP-05, payment,
+# admission server). The order of the events is kept.
+# Default: 32.
+#admission_concurrency = 32
+
+# New subscriptions (REQ) per minute, per connection. Over the limit, the subscription is
+# closed with ["CLOSED", <id>, "rate-limited: ..."].
+# Default: none or 0 (no limit). Recommended: a low value, such as 10.
+subscriptions_per_min = 10
+
+# Threads for the database queries.
+# Default: 16.
+#max_blocking_threads = 16
+
+# Largest EVENT message, in bytes. 0: no limit.
+# Default: 262144 (256 KiB).
+#max_event_bytes = 262144
+
+# Largest WebSocket message and frame, in bytes.
+# Default: 262144 (256 KiB) each.
+#max_ws_message_bytes = 262144
+#max_ws_frame_bytes = 262144
+
+# Events kept for the subscribers that read slowly.
+# Default: 16384.
+#broadcast_buffer = 16384
+
+# Events that wait to be checked and stored. When it is full, a new event is refused at once
+# with "rate-limited:"; the connection of the sender is never blocked.
+# Default: 4096.
+#event_persist_buffer = 4096
+
+# Kinds refused (the events are dropped).
+# Default: none.
+#event_kind_blacklist = [70202]
+
+# Kinds accepted; every other kind is dropped.
+# Default: none (every kind).
+#event_kind_allowlist = [0, 1, 2, 3, 7, 40, 41, 42, 43, 44, 30023]
+
+# Refuse imprecise requests (only a kind, only an author...).
+# Default: false.
+#limit_scrapers = false
+
+# Subscriptions active at the same time on one connection.
+# Default: none (no limit).
+#max_subscriptions = 50
+
+# Longest subscription id, in characters.
+# Default: none (no limit).
+#max_subid_length = 100
+
+# Highest `limit` of a filter: a larger value is reduced to this one.
+# Default: none (no limit).
+#max_limit = 5000
+
+# Events returned when a filter gives no `limit`.
+# Default: none (no limit).
+#default_limit = 500
+
+# Most elements in the tags of an event.
+# Default: none (no limit).
+#max_event_tags = 2000
+
+# Most characters in the content of an event.
+# Default: none (no limit).
+#max_content_length = 65536
+
+# Smallest proof of work of a new event, in bits (NIP-13).
+# Default: none (no proof of work).
+#min_pow_difficulty = 0
+
+# NIP-42 authentication before any other action of a connection (needs
+# [authorization] nip42_auth = true).
+# Default: none (false).
+#auth_required = false
+
+# Payment before any action of a connection.
+# Default: none (true when [pay_to_relay] is enabled).
+#payment_required = false
+
+# Shown in NIP-11: conditions must be met to write.
+# Default: none (worked out from payment, whitelist, verified users and admission server).
+#restricted_writes = false
+
+# Oldest created_at accepted, in seconds before now.
+# Default: none (no limit).
+#created_at_lower_limit = 31536000
+
+# Newest created_at accepted, in seconds after now.
+# Default: none ([options] reject_future_seconds applies).
+#created_at_upper_limit = 1800
+
+[authorization]
+# Only these public keys (hex) may publish.
+# Default: none (every key may publish).
+#pubkey_whitelist = [
+#  "35d26e4690cbe1a898af61cc3515661eb5fa763b57bd0b42e45099c8b32fd50f",
+#]
+
+# NIP-42 authentication. Needs [info] relay_url.
+# Default: false.
+#nip42_auth = false
+
+# Private messages (kinds 4 and 44) and gift wraps (kind 1059) go only to their
+# authenticated recipient. Needs nip42_auth = true.
+# Default: false.
+#nip42_dms = false
+
+[verified_users]
+# NIP-05 verification of the authors:
+#   "enabled"   an author must be verified to publish;
+#   "passive"   the relay verifies but never refuses;
+#   "disabled"  no verification.
+# Default: "disabled".
+#mode = "disabled"
+
+# Domains whose verified authors may not publish.
+# Default: none.
+#domain_blacklist = ["spam.example"]
+
+# Only the verified authors of these domains may publish.
+# Default: none (every domain).
+#domain_whitelist = ["example.org"]
+
+# How long a successful verification stays valid.
+# Default: "1 week".
+#verify_expiration = "1 week"
+
+# Time between two verifications of the same author.
+# Default: "1 day".
+#verify_update_frequency = "1 day"
+
+# Failed verifications in a row before the relay stops trying for an author.
+# Default: 20.
+#max_consecutive_failures = 20
+
+[pay_to_relay]
+# Payment (Lightning) to publish.
+# Default: false. The settings below are read only when it is true.
+#enabled = false
+
+# Payment processor: "LNBits" or "ClnRest".
+# Default: "LNBits".
+#processor = "LNBits"
+
+# Price to be admitted, in sats.
+# Default: 4200.
+#admission_cost = 4200
+
+# Price of each event, in sats.
+# Default: 0.
+#cost_per_event = 0
+
+# Address of the node API. Required when enabled.
+# Default: "".
+#node_url = "https://lnbits.example.org"
+
+# LNBits API secret. Required with "LNBits".
+# Default: "".
+#api_secret = "<LNBits API secret>"
+
+# Path of the CLN rune. Required with "ClnRest".
+# Default: none.
+#rune_path = "/path/to/rune"
+
+# New users may sign up.
+# Default: false.
+#sign_ups = false
+
+# Send the invoice and the terms by direct message. Needs secret_key.
+# Default: false.
+#direct_message = false
+
+# Nostr secret key of the relay for these direct messages.
+# Default: none.
+#secret_key = "<nsec>"
+
+# Terms of service, shown to the users (NIP-11). Required when enabled.
+# Default: "".
+terms_message = """
+This service (and supporting services) are provided "as is", without warranty of any kind, express or implied.
+By using this service, you agree:
+* Not to engage in spam or abuse the relay service
+* Not to disseminate illegal content
+* That requests to delete content cannot be guaranteed
+* To use the service in compliance with all applicable laws
+* To grant necessary rights to your content for unlimited time
+* To be of legal age and have capacity to use this service
+* That the service may be terminated at any time without notice
+* That the content you publish may be removed at any time without notice
+* To have your IP address collected to detect abuse or misuse
+* To cooperate with the relay to combat abuse or misuse
+* You may be exposed to content that you might find triggering or distasteful
+* The relay operator is not liable for content produced by users of the relay
+"""
+
+[observation]
+# Records, in a JSON Lines file, what the relay learns from its clients: connections (address,
+# origin, user agent), subscriptions and their filters, events received and broadcast. It
+# never changes, delays or drops traffic. For a test relay, not for a public one.
+# Default: false.
+#enabled = false
+
+# File of the records. Required when enabled. In a container, put it in /usr/src/app/db
+# (nostr-relay/data on the machine).
+# Default: none.
+#log_path = "/usr/src/app/db/observation.jsonl"
+
+# Record the content of the events too. false: metadata only (id, author, kind, created_at,
+# geohash, tags, length of the content).
+# Default: true.
+#log_content = true
+
+# Filters of the event records (connections and subscriptions are always recorded). Empty or
+# absent: everything. Every filter that is set must match.
+# Only these kinds. Default: none.
+#kinds = [20420, 20000]
+# Only the authors whose hex public key starts with one of these prefixes. Default: none.
+#authors = ["deadbeef"]
+# Only the events with a `g` (geohash) tag that starts with one of these prefixes. Default: none.
+#geohashes = ["u09t"]
+
+[nip29]
+# NIP-29 groups kept by the relay. The relay checks each event with an `h` tag, filters what
+# each connection may read, and signs the state of each group (kinds 39000 to 39003) with its
+# own key, read from NIP29_RELAY_SECRET (environment). Private groups: also set
+# [authorization] nip42_auth = true and [info] relay_url.
+# Default: false.
+#enabled = false
+
+# Only these public keys (hex) may create groups.
+# Default: none (any key).
+#creators = ["<hex public key>"]
+
+# Events of a group older than this number of seconds are refused.
+# Default: 3600.
+#max_age_seconds = 3600
+
+# A group moved from another relay brings its old creation event (kind 9007); its old events
+# are accepted during this number of seconds. 0: no move.
+# Default: 600.
+#import_window_seconds = 600

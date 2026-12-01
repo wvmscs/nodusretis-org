@@ -14,22 +14,52 @@ cloné ni compilé.
 
 ## Installer
 
-Dans un dossier du serveur, avec [`compose.yaml`](compose.yaml) :
+Dans un dossier vide du serveur :
 
 ```sh
-mkdir -p docker_data/db docker_data/blossom2
-cp /chemin/de/votre/config.toml docker_data/config.toml
-echo 'BLOSSOM2_PUBLIC_URL=https://blossom.example.org' > .env
+curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.yaml
+mkdir -p nostr-relay/data blossom2/data
+curl -fsSL -o nostr-relay/config.toml https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/relay-config.example.toml
+curl -fsSL -o blossom2/config.env https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/blossom2-config.example.env
+```
+
+Résultat :
+
+```
+<racine>/
+├── compose.yaml
+├── nostr-relay/
+│   ├── config.toml
+│   └── data/
+└── blossom2/
+    ├── config.env
+    └── data/
+```
+
+| Fichier | Contenu |
+| --- | --- |
+| `nostr-relay/config.toml` | configuration du relais |
+| `nostr-relay/data/` | base de données du relais |
+| `blossom2/config.env` | configuration du serveur Blossom |
+| `blossom2/data/` | fichiers et registre du serveur Blossom |
+
+Chaque exemple donne tous les réglages, leur valeur par défaut et leur sens. Dans
+`nostr-relay/config.toml`, `[info]` nomme le relais. Dans `blossom2/config.env`,
+`BLOSSOM2_PUBLIC_URL` et `BLOSSOM2_TRUSTED_PROXY` donnent l'adresse publique et le proxy.
+
+Démarrage (la première ligne donne `blossom2/data` à l'uid 10001 de l'image, sans sudo) :
+
+```sh
 docker compose run --rm --no-deps --user 0 --entrypoint chown blossom2 10001:10001 /data
 docker compose up -d
 ```
 
 Mise à jour : `docker compose pull && docker compose up -d`.
 
-Les réglages (`.env`) et les écoutes sont décrits dans [`README.md`](README.md).
-Changer une écoute sans redémarrer :
+Les réglages du compose (`.env` facultatif) et les écoutes sont décrits dans
+[`README.md`](README.md). Changer une écoute sans redémarrer :
 
-- relais : modifier `[network] listen` dans `docker_data/config.toml`, puis
+- relais : modifier `[network] listen` dans `nostr-relay/config.toml`, puis
   `docker compose kill -s HUP nostr_relay` ;
 - Blossom : `docker compose exec blossom2 blossom2-rs listen <écoutes>`.
 
