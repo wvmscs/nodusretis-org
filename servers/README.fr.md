@@ -18,8 +18,8 @@ Dans un dossier vide du serveur :
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.yaml
-mkdir -p relay/data blossom2/data
-curl -fsSL -o relay/config.toml https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/relay-config.example.toml
+mkdir -p nostr-relay/data blossom2/data
+curl -fsSL -o nostr-relay/config.toml https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/relay-config.example.toml
 curl -fsSL -o blossom2/config.env https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/blossom2-config.example.env
 ```
 
@@ -27,14 +27,14 @@ Résultat :
 
 ```
 compose.yaml
-relay/config.toml      configuration du relais
-relay/data/            base de données du relais
-blossom2/config.env    configuration du serveur Blossom
-blossom2/data/         fichiers et registre du serveur Blossom
+nostr-relay/config.toml   configuration du relais
+nostr-relay/data/         base de données du relais
+blossom2/config.env       configuration du serveur Blossom
+blossom2/data/            fichiers et registre du serveur Blossom
 ```
 
 Chaque exemple donne tous les réglages, leur valeur par défaut et leur sens. Dans
-`relay/config.toml`, `[info]` nomme le relais. Dans `blossom2/config.env`,
+`nostr-relay/config.toml`, `[info]` nomme le relais. Dans `blossom2/config.env`,
 `BLOSSOM2_PUBLIC_URL` et `BLOSSOM2_TRUSTED_PROXY` donnent l'adresse publique et le proxy.
 
 Démarrage (la première ligne donne `blossom2/data` à l'uid 10001 de l'image, sans sudo) :
@@ -49,7 +49,7 @@ Mise à jour : `docker compose pull && docker compose up -d`.
 Les réglages du compose (`.env` facultatif) et les écoutes sont décrits dans
 [`README.md`](README.md). Changer une écoute sans redémarrer :
 
-- relais : modifier `[network] listen` dans `relay/config.toml`, puis
+- relais : modifier `[network] listen` dans `nostr-relay/config.toml`, puis
   `docker compose kill -s HUP nostr_relay` ;
 - Blossom : `docker compose exec blossom2 blossom2-rs listen <écoutes>`.
 

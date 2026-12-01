@@ -22,8 +22,8 @@ In an empty folder of the server:
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.yaml
-mkdir -p relay/data blossom2/data
-curl -fsSL -o relay/config.toml https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/relay-config.example.toml
+mkdir -p nostr-relay/data blossom2/data
+curl -fsSL -o nostr-relay/config.toml https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/relay-config.example.toml
 curl -fsSL -o blossom2/config.env https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/blossom2-config.example.env
 ```
 
@@ -31,14 +31,14 @@ Result:
 
 ```
 compose.yaml
-relay/config.toml      configuration of the relay
-relay/data/            database of the relay
-blossom2/config.env    configuration of the Blossom server
-blossom2/data/         files and register of the Blossom server
+nostr-relay/config.toml   configuration of the relay
+nostr-relay/data/         database of the relay
+blossom2/config.env       configuration of the Blossom server
+blossom2/data/            files and register of the Blossom server
 ```
 
 Each example gives every setting, its default value and its meaning. In
-`relay/config.toml`, `[info]` names the relay. In `blossom2/config.env`,
+`nostr-relay/config.toml`, `[info]` names the relay. In `blossom2/config.env`,
 `BLOSSOM2_PUBLIC_URL` and `BLOSSOM2_TRUSTED_PROXY` give the public address and the proxy.
 
 Start (the first line gives `blossom2/data` to the uid 10001 of the image, without sudo):
@@ -55,7 +55,7 @@ Update: `docker compose pull && docker compose up -d`.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `RELAY_PORTS`, `BLOSSOM2_PORTS` | `40001:8080`, `40002:8000` | Where the machine publishes each service (Docker `ports`) |
-| `RELAY_LISTEN` | empty (`[network]` of `relay/config.toml`) | Where the relay listens in its container |
+| `RELAY_LISTEN` | empty (`[network]` of `nostr-relay/config.toml`) | Where the relay listens in its container |
 | `NIP29_RELAY_SECRET` | empty | Key of the relay for NIP-29 groups (64 hex characters) |
 | `RELAY_VERSION`, `BLOSSOM_VERSION` | `latest` | An image tag (a commit of the source) |
 
@@ -65,7 +65,7 @@ The administrator chooses: an IP address, a name, `:port` (every interface, IPv6
 `iface:eth0:port`, `unix:/path`, several separated by commas. A change applies without a
 restart:
 
-- relay: edit `[network] listen` in `relay/config.toml`, then
+- relay: edit `[network] listen` in `nostr-relay/config.toml`, then
   `docker compose kill -s HUP nostr_relay`;
 - Blossom: `docker compose exec blossom2 blossom2-rs listen <endpoints>`.
 
