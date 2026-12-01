@@ -22,7 +22,7 @@ def env(name, default=None):
 c.JupyterHub.authenticator_class = "tmp"
 # Where the hub listens: the administrator's choice (DEMO_HUB_BIND_URL, DEMO_HUB_IP);
 # by default every interface of the container, IPv6 first when the network has it
-# (an empty host). B2 never imposes one address (owner's rule, 2026-11-30).
+# (an empty host). B2 never imposes one address.
 c.JupyterHub.bind_url = env("DEMO_HUB_BIND_URL", "http://:8000")
 c.JupyterHub.hub_ip = env("DEMO_HUB_IP", "")
 c.JupyterHub.hub_connect_ip = env("DEMO_HUB_NAME", "hub")

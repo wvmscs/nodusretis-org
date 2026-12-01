@@ -76,7 +76,7 @@ WORKDIR /data
 # --no-force-alive: the hub sees the instance's real activity, so that the idle culler can
 # remove it; --progressive: the page's event stream goes through as it comes.
 # Where the proxy listens: DEMO_PROXY_IP, by default every interface of the container
-# (empty: IPv6 and IPv4). B2 never imposes one address (owner's rule, 2026-11-30).
+# (empty: IPv6 and IPv4). B2 never imposes one address.
 CMD ["sh", "-c", "exec jhsingle-native-proxy --ip \"${DEMO_PROXY_IP:-}\" --port 8888 --destport 0 --no-force-alive --last-activity-interval 60 --progressive --ready-check-path / --ready-timeout 300 /opt/b2/start.sh '{port}'"]
 
 # --- The HTTPS entrance: the entrance page, the hub, and the page's files (/assets/...,
