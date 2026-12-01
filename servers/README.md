@@ -79,6 +79,14 @@ restart:
   `docker compose kill -s HUP nostr_relay`;
 - Blossom: `docker compose exec blossom2 blossom2-rs listen <endpoints>`.
 
+## Credits
+
+- The relay is based on [nostr-rs-relay](https://git.sr.ht/~gheartsfield/nostr-rs-relay),
+  by Greg Heartsfield (MIT licence). `relay-config.example.toml` comes from its
+  `config.toml` (licence: [`LICENSE.nostr-rs-relay`](LICENSE.nostr-rs-relay)).
+- The Blossom server (blossom2-rs) uses
+  [blossom-rs](https://github.com/MonumentalSystems/blossom-rs) (MIT licence).
+
 ## The images
 
 Each image is built for `linux/amd64` and `linux/arm64`, only from merged code, and

@@ -1,5 +1,9 @@
+# SPDX-FileCopyrightText: 2021 Greg Heartsfield
 # SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later AND MIT
+#
+# Based on config.toml of nostr-rs-relay, by Greg Heartsfield (MIT licence):
+# https://git.sr.ht/~gheartsfield/nostr-rs-relay (licence text: LICENSE.nostr-rs-relay)
 #
 # Configuration of the NodusRetis Nostr relay (image ghcr.io/wvmscs/nodusretis-relay).
 #

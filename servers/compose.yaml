@@ -3,6 +3,9 @@
 #
 # The Nostr relay and the Blossom server, from their images on ghcr.io. Nothing is cloned
 # or compiled here.
+# The relay is based on nostr-rs-relay, by Greg Heartsfield (MIT licence):
+# https://git.sr.ht/~gheartsfield/nostr-rs-relay
+# The Blossom server uses blossom-rs (MIT licence): https://github.com/MonumentalSystems/blossom-rs
 #
 # Folders, next to this file (one folder per service, each with its configuration and its
 # data):
