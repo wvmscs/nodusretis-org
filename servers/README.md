@@ -7,8 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 French version: [`README.fr.md`](README.fr.md).
 
-Two images on ghcr.io, built on hiha (the project's build server) by the scenario
-`images-serveurs` of nodus-retis:
+Two images on ghcr.io:
 
 | Image | Service |
 | --- | --- |
@@ -23,9 +22,9 @@ In a folder of the server, with [`compose.yaml`](compose.yaml):
 
 ```sh
 mkdir -p docker_data/db docker_data/blossom2
-sudo chown 10001 docker_data/blossom2          # the Blossom image runs as uid 10001
 cp /path/to/your/config.toml docker_data/config.toml
 echo 'BLOSSOM2_PUBLIC_URL=https://blossom.example.org' > .env
+docker compose run --rm --no-deps --user 0 --entrypoint chown blossom2 10001:10001 /data
 docker compose up -d
 ```
 
@@ -51,11 +50,7 @@ restart:
   `docker compose kill -s HUP nostr_relay`;
 - Blossom: `docker compose exec blossom2 blossom2-rs listen <endpoints>`.
 
-## Make the images
+## The images
 
-On hiha, workflow `Qualification` of nodus-retis, scenario `images-serveurs`. Each image
-is built for `linux/amd64` and `linux/arm64`.
-
-- `images-serveurs`: a trial. It builds both images and pushes nothing.
-- `images-serveurs,publish`: it builds both images and pushes them with two tags: the
-  source commit and `latest`. Only from `main`: only merged code is published.
+Each image is built for `linux/amd64` and `linux/arm64`, only from merged code, and
+published with two tags: the source commit and `latest`.
