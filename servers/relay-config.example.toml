@@ -15,7 +15,12 @@
 #
 # Settings that only the environment gives (never this file):
 #   RELAY_LISTEN         where the relay listens; replaces [network] listen.
-#   NIP29_RELAY_SECRET   key of the relay for NIP-29 groups (64 hex characters).
+#   NIP29_RELAY_SECRET   key of the relay for NIP-29 groups (nsec or 64 hex characters).
+#                        Absent: the relay makes it at its first start and keeps it in
+#                        nostr-relay/data/nip29.key.
+#
+# Public keys: npub or 64 hex characters. A new key pair:
+#   docker compose run --rm nostr_relay ./nostr-rs-relay key generate
 
 [info]
 # The public address of the relay, as the clients write it (NIP-11).
@@ -30,7 +35,7 @@ name = "relay.example.org"
 # Default: none.
 description = "A NodusRetis relay."
 
-# Public key of the administrator, 32-byte hex (not npub).
+# Public key of the administrator (npub or hex), shown to the clients (NIP-11).
 # Default: none.
 #pubkey = "0c2d168a4ae8ca58c9f1ab237b5df682599c6c7ab74307ea8b05684b60405d41"
 
@@ -125,6 +130,31 @@ description = "A NodusRetis relay."
 # Default: "" and 8080.
 #address = ""
 #port = 8080
+
+# Where the relay gives its metrics (GET /metrics, Prometheus text format), same syntax as
+# `listen`. Never on the endpoints of `listen`. RELAY_METRICS_LISTEN (environment) replaces
+# it; compose.metrics.yaml sets it to ":9100". SIGHUP applies a change at once.
+# Default: none: no metrics.
+# The metrics:
+#   nostr_connections_open                 client connections open now
+#   nostr_connections_total                client connections since the start
+#   nostr_subscriptions_open               subscriptions (REQ) open now
+#   nostr_event_queue                      events waiting to be checked and stored
+#   nostr_event_queue_max                  size of that queue
+#   nostr_db_bytes                         size of the database files
+#   nostr_db_connections                   database connections in use
+#   nostr_nip29_groups                     NIP-29 groups
+#   nostr_query_seconds                    time to answer a subscription (histogram)
+#   nostr_filter_seconds                   time of a database query (histogram)
+#   nostr_events_write_seconds             time to store an event (histogram)
+#   nostr_cmd_req_total, nostr_cmd_event_total, nostr_cmd_close_total,
+#   nostr_cmd_auth_total                   commands received
+#   nostr_events_sent_total{source}        events sent to clients
+#   nostr_events_rate_limited_total        events refused by the rate limit
+#   nostr_query_abort_total{reason}        subscriptions stopped
+#   nostr_disconnects_total{reason}        disconnections
+#   nostr_relay_build_info{version,commit} version of the relay (value 1)
+#metrics_listen = ":9100"
 
 # HTTP header that gives the address of the client, when a proxy is in front of the relay:
 # "x-forwarded-for" (nginx, Caddy, HAProxy), "cf-connecting-ip" (Cloudflare).
@@ -252,7 +282,7 @@ subscriptions_per_min = 10
 #created_at_upper_limit = 1800
 
 [authorization]
-# Only these public keys (hex) may publish.
+# Only these public keys (npub or hex) may publish.
 # Default: none (every key may publish).
 #pubkey_whitelist = [
 #  "35d26e4690cbe1a898af61cc3515661eb5fa763b57bd0b42e45099c8b32fd50f",
@@ -376,7 +406,8 @@ By using this service, you agree:
 # absent: everything. Every filter that is set must match.
 # Only these kinds. Default: none.
 #kinds = [20420, 20000]
-# Only the authors whose hex public key starts with one of these prefixes. Default: none.
+# Only the authors whose hex public key starts with one of these prefixes (or a whole npub).
+# Default: none.
 #authors = ["deadbeef"]
 # Only the events with a `g` (geohash) tag that starts with one of these prefixes. Default: none.
 #geohashes = ["u09t"]
@@ -384,14 +415,15 @@ By using this service, you agree:
 [nip29]
 # NIP-29 groups kept by the relay. The relay checks each event with an `h` tag, filters what
 # each connection may read, and signs the state of each group (kinds 39000 to 39003) with its
-# own key, read from NIP29_RELAY_SECRET (environment). Private groups: also set
+# own key: NIP29_RELAY_SECRET (environment), else nostr-relay/data/nip29.key, made at the
+# first start. Private groups: also set
 # [authorization] nip42_auth = true and [info] relay_url.
 # Default: false.
 #enabled = false
 
-# Only these public keys (hex) may create groups.
+# Only these public keys (npub or hex) may create groups.
 # Default: none (any key).
-#creators = ["<hex public key>"]
+#creators = ["<npub or hex public key>"]
 
 # Events of a group older than this number of seconds are refused.
 # Default: 3600.

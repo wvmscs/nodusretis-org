@@ -51,10 +51,9 @@ Each example gives every setting, its default value and its meaning. In
 `nostr-relay/config.toml`, `[info]` names the relay. In `blossom2/config.env`,
 `BLOSSOM2_PUBLIC_URL` and `BLOSSOM2_TRUSTED_PROXY` give the public address and the proxy.
 
-Start (the first line gives `blossom2/data` to the uid 10001 of the image, without sudo):
+Start:
 
 ```sh
-docker compose run --rm --no-deps --user 0 --entrypoint chown blossom2 10001:10001 /data
 docker compose up -d
 ```
 
@@ -66,8 +65,28 @@ Update: `docker compose pull && docker compose up -d`.
 | --- | --- | --- |
 | `RELAY_PORTS`, `BLOSSOM2_PORTS` | `40001:8080`, `40002:8000` | Where the machine publishes each service (Docker `ports`) |
 | `RELAY_LISTEN` | empty (`[network]` of `nostr-relay/config.toml`) | Where the relay listens in its container |
-| `NIP29_RELAY_SECRET` | empty | Key of the relay for NIP-29 groups (64 hex characters) |
+| `NIP29_RELAY_SECRET` | empty: made at the first start, kept in `nostr-relay/data/nip29.key` | Key of the relay for NIP-29 groups (nsec or 64 hex characters) |
 | `RELAY_VERSION`, `BLOSSOM_VERSION` | `latest` | An image tag (a commit of the source) |
+
+## Metrics
+
+Off by default. To give them, next to `compose.yaml`:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.metrics.yaml
+echo 'COMPOSE_FILE=compose.yaml:compose.metrics.yaml' >> .env
+docker compose up -d
+curl -s http://127.0.0.1:40003/metrics | head -3
+curl -s http://127.0.0.1:40004/metrics | head -3
+```
+
+| Variable (`.env`) | Default | Meaning |
+| --- | --- | --- |
+| `RELAY_METRICS_PORTS` | `40003:9100` | Where the machine publishes the metrics of the relay |
+| `BLOSSOM2_METRICS_PORTS` | `40004:9100` | Where the machine publishes the metrics of Blossom |
+
+The metrics are listed in `relay-config.example.toml` (`metrics_listen`) and in
+`blossom2-config.example.env` (`BLOSSOM2_METRICS_LISTEN`).
 
 ## Where a service listens
 

@@ -47,10 +47,9 @@ Chaque exemple donne tous les réglages, leur valeur par défaut et leur sens. D
 `nostr-relay/config.toml`, `[info]` nomme le relais. Dans `blossom2/config.env`,
 `BLOSSOM2_PUBLIC_URL` et `BLOSSOM2_TRUSTED_PROXY` donnent l'adresse publique et le proxy.
 
-Démarrage (la première ligne donne `blossom2/data` à l'uid 10001 de l'image, sans sudo) :
+Démarrage :
 
 ```sh
-docker compose run --rm --no-deps --user 0 --entrypoint chown blossom2 10001:10001 /data
 docker compose up -d
 ```
 
@@ -62,6 +61,23 @@ Les réglages du compose (`.env` facultatif) et les écoutes sont décrits dans
 - relais : modifier `[network] listen` dans `nostr-relay/config.toml`, puis
   `docker compose kill -s HUP nostr_relay` ;
 - Blossom : `docker compose exec blossom2 blossom2-rs listen <écoutes>`.
+
+## Métriques
+
+Désactivées par défaut. Pour les donner, à côté de `compose.yaml` :
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.metrics.yaml
+echo 'COMPOSE_FILE=compose.yaml:compose.metrics.yaml' >> .env
+docker compose up -d
+curl -s http://127.0.0.1:40003/metrics | head -3
+curl -s http://127.0.0.1:40004/metrics | head -3
+```
+
+Ports publiés : `RELAY_METRICS_PORTS` (défaut `40003:9100`) et `BLOSSOM2_METRICS_PORTS`
+(défaut `40004:9100`), dans `.env`. La liste des mesures est dans
+`relay-config.example.toml` (`metrics_listen`) et `blossom2-config.example.env`
+(`BLOSSOM2_METRICS_LISTEN`).
 
 ## Remerciements
 
