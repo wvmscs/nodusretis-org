@@ -6,8 +6,8 @@
 # With compose.yaml, this file is nostr-relay/config.toml. The relay reads it at start,
 # and again on `docker compose kill -s HUP nostr_relay`.
 #
-# Each setting shows its default value. A line that starts with `#` is not read: the
-# relay then uses the default. A section may stay empty.
+# Each setting shows its default value. A setting line that starts with `#` gives the
+# default value. A section may stay empty.
 #
 # Settings that only the environment gives (never this file):
 #   RELAY_LISTEN         where the relay listens; replaces [network] listen.
