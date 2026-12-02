@@ -433,3 +433,65 @@ By using this service, you agree:
 # are accepted during this number of seconds. 0: no move.
 # Default: 600.
 #import_window_seconds = 600
+
+[flood]
+# Flood control for open channels: a channel is the value of a `g` tag (location) or of an
+# `h` tag (NIP-29 group). The relay remembers since when it knows each key. When many new
+# keys post in one channel, the channel enters a flood state: new keys must bring more
+# proof of work and only a few pass per minute; known keys write as usual. Readers may ask
+# `min_key_age` and `min_pow` in their filters. Key ages: nostr-relay/data/flood-keys.bin.
+# A change applies on `docker compose kill -s HUP nostr_relay`.
+# Default: true.
+#enabled = true
+
+# Proof of work (NIP-13 bits) always required, by kind. bitchat iOS sends none for 20000.
+# Default: none (limits.min_pow_difficulty, else 0).
+#pow_by_kind = { "20000" = 0 }
+
+# A key is known this number of seconds after the relay first accepted it.
+# Default: 600.
+#known_after_seconds = 600
+
+# Flood state: starts at `new_keys` new keys in one channel within `window_seconds`, ends
+# after `window_seconds` without that. Defaults: 300, 20.
+#window_seconds = 300
+#new_keys = 20
+
+# In flood state: proof of work of a new key, new keys accepted per minute.
+# Defaults: 20, 6.
+#new_key_pow = 20
+#flood_new_keys_per_min = 6
+
+# Events per minute in one channel; past it, new keys are refused first. 0: no limit.
+# Default: 300.
+#channel_per_min = 300
+
+# Events per minute per key, per address, per network (/24, /48). 0: no limit.
+# Defaults: 0, 0, 0.
+#key_per_min = 0
+#key_burst = 10
+#ip_per_min = 0
+#net_per_min = 0
+
+# Tor exit addresses (one per line, in the container), whose limits are multiplied.
+# Default: none, 10.
+#tor_exit_list = "/usr/src/app/db/tor-exits.txt"
+#tor_exit_factor = 10
+
+# Refuse a text from a new key when this number of keys sent a nearly identical one in the
+# channel. 0: off. Default: 0.
+#similar_count = 0
+
+# Refused patterns (regular expressions, one per line, case ignored), for the text and for
+# the nickname (`n` tag). Default: none.
+#content_patterns = "/usr/src/app/db/content-patterns.txt"
+#nickname_patterns = "/usr/src/app/db/nickname-patterns.txt"
+
+# Key ages: days kept after the last event, most keys, file in the data folder.
+# Defaults: 30, 1000000, "flood-keys.bin".
+#key_memory_days = 30
+#max_keys = 1000000
+#key_memory_file = "flood-keys.bin"
+
+# Largest `min_key_age` a filter may ask, in seconds. Default: 86400.
+#min_key_age_max = 86400
