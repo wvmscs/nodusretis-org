@@ -27,6 +27,12 @@
 # Default: none. Required for NIP-42 authentication and NIP-29 private groups.
 relay_url = "wss://relay.example.org/"
 
+# Other addresses of the same relay (another name in front of the same relay). NIP-42
+# accepts an authentication for any of them; NIP-11 gives the one the client asked for.
+# SIGHUP applies a change at once.
+# Default: none.
+#relay_aliases = ["wss://relay.example.net/"]
+
 # Name shown to the clients (NIP-11).
 # Default: "Unnamed nostr-rs-relay".
 name = "relay.example.org"
@@ -160,6 +166,12 @@ description = "A NodusRetis relay."
 # "x-forwarded-for" (nginx, Caddy, HAProxy), "cf-connecting-ip" (Cloudflare).
 # Default: none: the relay uses the address of the connection (that of the proxy).
 remote_ip_header = "x-forwarded-for"
+
+# Addresses of the proxy, as the relay sees them, comma-separated (IPv4 or IPv6): only
+# from them is remote_ip_header read. From any other address, the relay uses the address
+# of the connection. "*": any address. SIGHUP applies a change at once.
+# Default: none: remote_ip_header is read from any address.
+#trusted_proxy = "192.0.2.10,2001:db8::10"
 
 # Interval between two WebSocket pings, in seconds.
 # Default: 300.
