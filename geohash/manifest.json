@@ -1,33 +1,33 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-02T01:41:17Z",
+  "generated_at": "2026-12-02T01:56:46Z",
   "lists": [
     {
       "name": "ios",
       "platform": "ios",
       "file": "ios.csv",
       "source": "https://raw.githubusercontent.com/permissionlesstech/bitchat/refs/heads/main/relays/online_relays_gps.csv",
-      "sha256": "8c65534e40869dc9a3b1ecfd351fbb4cded0ba95b1c03960ec709ba896fc6d4e",
-      "changed_at": "2026-12-02T01:41:17Z",
-      "relays": 327,
-      "removed": 16
+      "sha256": "7a321a338453adb3e059de2d70c1b427c71c3d04cb1e579e0d6185c3183ec7ba",
+      "changed_at": "2026-12-02T01:56:46Z",
+      "relays": 324,
+      "removed": 19
     },
     {
       "name": "android",
       "platform": "android",
       "file": "android.csv",
       "source": "https://raw.githubusercontent.com/permissionlesstech/georelays/main/nostr_relays.csv",
-      "sha256": "f49ac925fea65a31a28944b859c05f96fa2616be4928028b6c8acd300ba64890",
-      "changed_at": "2026-12-02T01:41:17Z",
-      "relays": 319,
-      "removed": 20
+      "sha256": "69216f04109f7c9d2202708824e09011a51805107db0c9837ea94f728f91d8ed",
+      "changed_at": "2026-12-02T01:56:46Z",
+      "relays": 316,
+      "removed": 23
     }
   ],
   "check": {
     "through": "tor",
     "rotation_days": 7,
-    "tested": 338,
-    "refused": 20,
-    "untested": 42
+    "tested": 380,
+    "refused": 23,
+    "untested": 0
   }
 }
