@@ -55,7 +55,7 @@ Each image is built for `linux/amd64` and `linux/arm64`. To fetch one:
 
 The NodusRetis nodes read these lists once a day.
 
-They are made each day by the `geo-lists` tool of NodusRetis.
+The NodusRetis project makes them each day.
 A node keeps its last valid copy and uses it when it cannot read the lists.
 
 ### `geohash/`: relays of the location channels
