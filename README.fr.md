@@ -10,8 +10,8 @@ Version anglaise : [`README.md`](README.md).
 NodusRetis est une messagerie sans serveur central, entièrement distribuée : pas de
 compte, discussions de groupe, discussions autour d'un lieu, messages privés.
 
-Ce dépôt contient ce que NodusRetis publie : les installeurs, la démo web et les images
-des serveurs.
+Ce dépôt contient ce que NodusRetis publie : les installeurs, la démo web, les images
+des serveurs et les listes de serveurs.
 
 ## Installeurs
 
@@ -43,3 +43,39 @@ son organisation et son installation sont dans [`demo/README.fr.md`](demo/README
 
 Un relais Nostr et un serveur Blossom pour NodusRetis, avec Docker Compose :
 [`servers/README.fr.md`](servers/README.fr.md).
+
+## Listes de serveurs
+
+Les nœuds NodusRetis lisent ces listes une fois par jour, par Tor sauf si Tor est coupé.
+L'outil `geo-lists` de NodusRetis les fabrique chaque jour. Un nœud garde sa dernière copie
+valide et s'en sert quand il ne peut pas lire les listes.
+
+### `geohash/` : relais des canaux de lieu
+
+| Fichier | Contenu |
+| --- | --- |
+| `ios.csv`, `android.csv` | Les listes de relais des applis bitchat (iOS et Android), sans les relais qui refusent NodusRetis |
+| `manifest.json` | Les listes : source, SHA-256, date du dernier changement, relais publiés et retirés |
+
+Les relais sont testés chaque jour, un septième de la liste à la fois. Un relais qui refuse
+NodusRetis est retiré des listes publiées.
+
+### `lists/` : listes recommandées, signées
+
+Chaque fichier est un événement Nostr standard, signé par la clé des listes. Un nœud
+n'utilise une liste que si la signature est valide et si la liste est plus récente que sa
+copie. Un administrateur peut garder sa propre liste à la place (sauf pour les canaux de
+lieu).
+
+| Fichier | Événement | Contenu |
+| --- | --- | --- |
+| `b2-relays.json` | NIP-51 relay set (kind 30002) | Relais des liens entre nœuds NodusRetis |
+| `dm-relays.json` | NIP-51 relay set (kind 30002) | Relais des messages privés avec les applis bitchat |
+| `server-relays.json` | NIP-51 relay set (kind 30002) | Relais d'un nouveau groupe permanent (NIP-29) : principal, puis secours |
+| `blossom-servers.json` | BUD-03 server list (kind 10063) | Serveurs Blossom pour les fichiers trop grands pour les liens |
+| `geohash.json` | NIP-94 file metadata (kind 1063) | SHA-256 de `geohash/manifest.json` : signe les relais des canaux de lieu |
+
+Clé publique des listes (`B2_LISTS_KEY` des nœuds) :
+`032b1ce9aa4d29dfa9f05339d740ed076a14ae57167666cff7525e05a86d9ec8`.
+Les listes signées, sauf `geohash.json`, sont aussi publiées sur les relais du projet
+(relay001 et relay002.nodusretis.org).

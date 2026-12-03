@@ -10,8 +10,8 @@ French version: [`README.fr.md`](README.fr.md).
 NodusRetis is a messaging system with no central server, fully distributed: no account,
 group discussions, discussions around a place, private messages.
 
-This repository holds what NodusRetis publishes: the installers, the web demo and the
-images of the servers.
+This repository holds what NodusRetis publishes: the installers, the web demo, the
+images of the servers and the server lists.
 
 ## Installers
 
@@ -43,3 +43,38 @@ is organised and how to install it are in [`demo/README.md`](demo/README.md).
 
 A Nostr relay and a Blossom server for NodusRetis, with Docker Compose:
 [`servers/README.md`](servers/README.md).
+
+## Server lists
+
+The NodusRetis nodes read these lists once a day, through Tor unless Tor is turned off.
+They are made each day by the `geo-lists` tool of NodusRetis. A node keeps its last valid
+copy and uses it when it cannot read the lists.
+
+### `geohash/`: relays of the location channels
+
+| File | Contents |
+| --- | --- |
+| `ios.csv`, `android.csv` | The relay lists of the bitchat apps (iOS and Android), without the relays that refuse NodusRetis |
+| `manifest.json` | The lists: source, SHA-256, date of the last change, relays published and left out |
+
+The relays are tested each day, a seventh of the list at a time. A relay that refuses
+NodusRetis is left out of the published lists.
+
+### `lists/`: recommended lists, signed
+
+Each file is a standard Nostr event, signed by the key of the lists. A node uses a list
+only if the signature is valid and the list is newer than its copy. An administrator can
+keep their own list instead (except for the location channels).
+
+| File | Event | Contents |
+| --- | --- | --- |
+| `b2-relays.json` | NIP-51 relay set (kind 30002) | Relays of the links between NodusRetis nodes |
+| `dm-relays.json` | NIP-51 relay set (kind 30002) | Relays of the private messages with the bitchat apps |
+| `server-relays.json` | NIP-51 relay set (kind 30002) | Relays of a new permanent group (NIP-29): primary, then backup |
+| `blossom-servers.json` | BUD-03 server list (kind 10063) | Blossom servers for the files too large for the links |
+| `geohash.json` | NIP-94 file metadata (kind 1063) | SHA-256 of `geohash/manifest.json`: signs the relays of the location channels |
+
+Public key of the lists (`B2_LISTS_KEY` of the nodes):
+`032b1ce9aa4d29dfa9f05339d740ed076a14ae57167666cff7525e05a86d9ec8`.
+The signed lists, except `geohash.json`, are also published on the project's relays
+(relay001 and relay002.nodusretis.org).
