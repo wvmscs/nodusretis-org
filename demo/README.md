@@ -41,6 +41,55 @@ What the demo does not show:
 - **Each visitor's NodusRetis** is the one of the published release. Some settings are
   restricted, however.
 
+## Operating
+
+### Inputs
+
+- The visitors' browsers, through the HTTPS front (Caddy). The front keeps no visitor
+  address in its log.
+- Each visitor's instance is a B2 node of the published release: it reads the relays and
+  lists of a B2 node, through the demo's Tor container only.
+- The settings of `demo.env`.
+
+### Data kept and updates
+
+| Data | Where | Kept |
+| --- | --- | --- |
+| A visitor's node (identity, messages, files) | The instance's memory file system (`DEMO_DATA_SIZE`, 64 MB) | Until the instance is removed: `DEMO_MAX_AGE_SECONDS` (5 minutes) at most. |
+| Hub state (instances in use) | Volume `hub-state` (JupyterHub's base) | Updated at each start and removal. |
+| HTTPS certificate | Volumes `caddy-data`, `caddy-config` | Renewed by Caddy. |
+| Tor state | The Tor container's memory file system | Until the container restarts. |
+
+### Metrics
+
+None set up yet. The logs of the containers (`docker compose logs`) show the starts and
+removals of instances.
+
+### Manual
+
+This README and the comments of [`demo.env.example`](demo.env.example).
+
+### Data management
+
+- Retention: nothing a visitor does outlives their instance. An instance is removed after
+  `DEMO_MAX_AGE_SECONDS`, or earlier when idle (`DEMO_IDLE_SECONDS`, shorter once the demo
+  is `DEMO_BUSY_PERCENT` full); the check runs every `DEMO_CULL_EVERY_SECONDS`.
+- Purge: `docker compose --env-file demo.env down` stops everything; removing the volumes
+  forgets the hub state and the certificate.
+- Formats: the B2 node's own; JupyterHub's SQLite base; Caddy's files.
+
+### Recommendations and estimates
+
+From the settings, not measured yet:
+
+- Memory: up to `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` (50 × 256 MB, about 13 GB) plus
+  the hub, Tor and Caddy. Lower `DEMO_MAX_INSTANCES` on a small server.
+- Processor: up to `DEMO_MAX_INSTANCES` × `DEMO_CPU_LIMIT` (50 × 0.5 = 25 processors) when
+  every instance is busy; most of the time far less.
+- Disk: the images, and some MB of volumes. The visitors' data stays in memory.
+- Network: each instance's B2 traffic, through Tor, plus the page; uploads limited to
+  `DEMO_MAX_UPLOAD_MB` per file.
+
 ## Install it
 
 The demo runs on amd64 or arm64 Linux servers (a Raspberry Pi, for example).

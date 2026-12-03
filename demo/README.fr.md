@@ -41,6 +41,57 @@ Ce que la démo ne montre pas :
 - **Le NodusRetis de chaque visiteur** est celui de la version publiée. Certains réglages
   sont toutefois restreints.
 
+## Exploitation
+
+### Entrées
+
+- Les navigateurs des visiteurs, à travers le frontal HTTPS (Caddy). Le frontal ne garde
+  aucune adresse de visiteur dans son journal.
+- L'instance de chaque visiteur est un nœud B2 de la version publiée : elle lit les
+  relais et les listes d'un nœud B2, seulement à travers le conteneur Tor de la démo.
+- Les réglages de `demo.env`.
+
+### Données gardées et mises à jour
+
+- Le nœud d'un visiteur (identité, messages, fichiers) : dans le système de fichiers en
+  mémoire de l'instance (`DEMO_DATA_SIZE`, 64 Mo), jusqu'à son retrait,
+  `DEMO_MAX_AGE_SECONDS` (5 minutes) au plus.
+- L'état du hub (instances en cours) : volume `hub-state`, à chaque démarrage et retrait.
+- Le certificat HTTPS : volumes `caddy-data` et `caddy-config`, renouvelé par Caddy.
+- L'état de Tor : en mémoire, jusqu'au redémarrage du conteneur.
+
+### Métriques
+
+Aucune en place pour l'instant. Les journaux des conteneurs (`docker compose logs`)
+montrent les démarrages et retraits d'instances.
+
+### Manuel
+
+Ce README et les commentaires de [`demo.env.example`](demo.env.example).
+
+### Gestion des données
+
+- Rétention : rien de ce que fait un visiteur ne survit à son instance. Une instance est
+  retirée après `DEMO_MAX_AGE_SECONDS`, ou plus tôt si elle est inactive
+  (`DEMO_IDLE_SECONDS`, plus court quand la démo est pleine à `DEMO_BUSY_PERCENT`) ; la
+  vérification passe toutes les `DEMO_CULL_EVERY_SECONDS`.
+- Purge : `docker compose --env-file demo.env down` arrête tout ; retirer les volumes
+  oublie l'état du hub et le certificat.
+- Formats : ceux du nœud B2 ; base SQLite de JupyterHub ; fichiers de Caddy.
+
+### Recommandations et estimations
+
+Tirées des réglages, pas encore mesurées :
+
+- Mémoire : jusqu'à `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` (50 × 256 Mo, environ 13 Go),
+  plus le hub, Tor et Caddy. Baisser `DEMO_MAX_INSTANCES` sur un petit serveur.
+- Processeur : jusqu'à `DEMO_MAX_INSTANCES` × `DEMO_CPU_LIMIT` (50 × 0,5 = 25 processeurs)
+  si toutes les instances travaillent ; en général bien moins.
+- Disque : les images et quelques Mo de volumes. Les données des visiteurs restent en
+  mémoire.
+- Réseau : le trafic B2 de chaque instance, à travers Tor, plus la page ; dépôts limités
+  à `DEMO_MAX_UPLOAD_MB` par fichier.
+
 ## L'installer
 
 La démonstration fonctionne sur serveurs Linux amd64 ou arm64 (Raspberry Pi par exemple).
