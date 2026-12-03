@@ -13,13 +13,18 @@ group discussions, discussions around a place, private messages.
 This repository holds what NodusRetis publishes: the installers, the web demo, the
 images of the servers and the server lists.
 
-## Installers
+## Applications installers
 
 The NodusRetis installers are on the
 [latest release](https://github.com/wvmscs/nodusretis-org/releases/latest).
 How to check them: [`VERIFY.md`](VERIFY.md).
 
-## Images on ghcr.io
+## Web demo
+
+Try NodusRetis in your web browser, with nothing to install: what the demo shows, how it
+is organised and how to install it are in [`demo/README.md`](demo/README.md).
+
+### Images on ghcr.io
 
 Each image is built for `linux/amd64` and `linux/arm64`.
 
@@ -34,21 +39,18 @@ Each image is built for `linux/amd64` and `linux/arm64`.
 
 To fetch an image: `docker pull ghcr.io/wvmscs/<image>:latest`.
 
-## Web demo
 
-Try NodusRetis in your web browser, with nothing to install: what the demo shows, how it
-is organised and how to install it are in [`demo/README.md`](demo/README.md).
-
-## Servers
+## Servers (Nostr & Blossom)
 
 A Nostr relay and a Blossom server for NodusRetis, with Docker Compose:
 [`servers/README.md`](servers/README.md).
 
-## Server lists
+## Update lists
 
-The NodusRetis nodes read these lists once a day, through Tor unless Tor is turned off.
-They are made each day by the `geo-lists` tool of NodusRetis. A node keeps its last valid
-copy and uses it when it cannot read the lists.
+The NodusRetis nodes read these lists once a day.
+
+They are made each day by the `geo-lists` tool of NodusRetis. 
+A node keeps its last valid copy and uses it when it cannot read the lists.
 
 ### `geohash/`: relays of the location channels
 
