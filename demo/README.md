@@ -145,3 +145,61 @@ docker compose --env-file demo.env pull
 docker pull ghcr.io/wvmscs/nodusretis-demo:latest
 docker compose --env-file demo.env up -d
 ```
+
+### Behind an NGINX proxy
+
+Use this when another computer receives ports 80 and 443 of the demo's name, with NGINX.
+NGINX passes the connections to the demo's computer. It does not decrypt them: the demo
+keeps its own Let's Encrypt certificate.
+
+The name (`demo.yourdomain.org`) points to the NGINX computer. In the examples below, the
+demo's computer has the address `192.0.2.10`.
+
+**1. On the demo's computer**, in `demo.env`, choose the ports of the demo. Ports above
+1024 need no administrator:
+
+```sh
+sed -i -e "s|^DEMO_HTTP_PORT=.*|DEMO_HTTP_PORT=8080|" \
+  -e "s|^DEMO_HTTPS_PORT=.*|DEMO_HTTPS_PORT=8443|" demo.env
+docker compose --env-file demo.env up -d
+```
+
+With the script, the settings file is `~/.config/nodusretis-demo/demo.env`: change the two
+lines, then run `bash install.sh` again.
+
+Let the NGINX computer reach these two ports.
+
+**2. On the NGINX computer** (Debian or Ubuntu), as administrator:
+
+```sh
+apt install nginx libnginx-mod-stream
+
+# The demo's public name and the address of its computer.
+host=demo.yourdomain.org
+demo_ip=192.0.2.10
+
+base=https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo/nginx
+mkdir -p /etc/nginx/stream.d
+curl -fsSL -o /etc/nginx/stream.d/nodusretis-demo.conf "$base/stream.conf"
+curl -fsSL -o /etc/nginx/conf.d/nodusretis-demo.conf "$base/http.conf"
+sed -i -e "s|demo.example.org|$host|" -e "s|192.0.2.10|$demo_ip|" \
+  /etc/nginx/stream.d/nodusretis-demo.conf /etc/nginx/conf.d/nodusretis-demo.conf
+
+# Once: the `stream` block, beside the `http` block.
+echo 'stream { include /etc/nginx/stream.d/*.conf; }' >> /etc/nginx/nginx.conf
+
+nginx -t && systemctl reload nginx
+```
+
+- [`nginx/stream.conf`](nginx/stream.conf), port 443: NGINX reads only the requested name
+  and passes the encrypted connection to `192.0.2.10:8443`.
+- [`nginx/http.conf`](nginx/http.conf), port 80: NGINX passes the requests to
+  `192.0.2.10:8080`. The demo answers Let's Encrypt's checks there and sends visitors to
+  HTTPS.
+
+If this NGINX already serves other HTTPS sites, change their `listen 443 ssl;` to
+`listen 127.0.0.1:8443 ssl;`. The names that are not the demo's go there.
+
+**Result.** `nginx -t` prints `test is successful`. `curl -I http://demo.yourdomain.org/`
+answers `308` towards `https://`. After a minute, https://demo.yourdomain.org/ opens the
+demo's entrance page, with a Let's Encrypt certificate for `demo.yourdomain.org`.
