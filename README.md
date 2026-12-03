@@ -39,7 +39,6 @@ Each image is built for `linux/amd64` and `linux/arm64`.
 
 To fetch an image: `docker pull ghcr.io/wvmscs/<image>:latest`.
 
-
 ## Servers (Nostr & Blossom)
 
 A Nostr relay and a Blossom server for NodusRetis, with Docker Compose:
@@ -49,7 +48,7 @@ A Nostr relay and a Blossom server for NodusRetis, with Docker Compose:
 
 The NodusRetis nodes read these lists once a day.
 
-They are made each day by the `geo-lists` tool of NodusRetis. 
+They are made each day by the `geo-lists` tool of NodusRetis.
 A node keeps its last valid copy and uses it when it cannot read the lists.
 
 ### `geohash/`: relays of the location channels
@@ -64,8 +63,13 @@ NodusRetis is left out of the published lists.
 
 ### `lists/`: recommended lists, signed
 
-Each file is a standard Nostr event, signed by the key of the lists. A node uses a list
-only if the signature is valid and the list is newer than its copy. An administrator can
+Each file holds one Nostr event, written in JSON: the same object that a relay stores.
+The list is in the tags of the event: for example, one `relay` tag for each relay. The
+`sig` field is the signature of the whole event by the key of the lists. Thus a copy
+read from GitHub and a copy read from a relay are checked the same way, and nobody can
+change a list without the key.
+
+A node uses a list only if the signature is valid and the list is newer than its copy. An administrator can
 keep their own list instead (except for the location channels).
 
 | File | Event | Contents |
