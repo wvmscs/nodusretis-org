@@ -24,25 +24,32 @@ How to check them: [`VERIFY.md`](VERIFY.md).
 Try NodusRetis in your web browser, with nothing to install: what the demo shows, how it
 is organised and how to install it are in [`demo/README.md`](demo/README.md).
 
-### Images on ghcr.io
+The demo is made of four images on ghcr.io:
 
-Each image is built for `linux/amd64` and `linux/arm64`.
+| Image | What it is |
+| --- | --- |
+| [`nodusretis-demo`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo) | One visitor's NodusRetis |
+| [`nodusretis-demo-caddy`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-caddy) | The HTTPS entrance (Caddy) |
+| [`nodusretis-demo-hub`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-hub) | The hub that starts one NodusRetis per visitor (JupyterHub) |
+| [`nodusretis-demo-tor`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-tor) | The Tor client shared by the visitors |
 
-| Image | What it is | Guide |
-| --- | --- | --- |
-| [`nodusretis-demo`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo) | Web demo: one visitor's NodusRetis | [`demo/README.md`](demo/README.md) |
-| [`nodusretis-demo-caddy`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-caddy) | Web demo: the HTTPS entrance (Caddy) | [`demo/README.md`](demo/README.md) |
-| [`nodusretis-demo-hub`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-hub) | Web demo: the hub that starts one NodusRetis per visitor (JupyterHub) | [`demo/README.md`](demo/README.md) |
-| [`nodusretis-demo-tor`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-tor) | Web demo: the Tor client shared by the visitors | [`demo/README.md`](demo/README.md) |
-| [`nodusretis-relay`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-relay) | Nostr relay (nostr-rs-relay with the additions of NodusRetis) | [`servers/README.md`](servers/README.md) |
-| [`nodusretis-blossom`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-blossom) | Blossom server (blossom2-rs): the files of the NodusRetis nodes, encrypted | [`servers/README.md`](servers/README.md) |
-
-To fetch an image: `docker pull ghcr.io/wvmscs/<image>:latest`.
+Each image is built for `linux/amd64` and `linux/arm64`. To fetch one:
+`docker pull ghcr.io/wvmscs/<image>:latest`.
 
 ## Servers (Nostr & Blossom)
 
 A Nostr relay and a Blossom server for NodusRetis, with Docker Compose:
 [`servers/README.md`](servers/README.md).
+
+The two servers are images on ghcr.io:
+
+| Image | What it is |
+| --- | --- |
+| [`nodusretis-relay`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-relay) | Nostr relay (nostr-rs-relay with the additions of NodusRetis) |
+| [`nodusretis-blossom`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-blossom) | Blossom server (blossom2-rs): the files of the NodusRetis nodes, encrypted |
+
+Each image is built for `linux/amd64` and `linux/arm64`. To fetch one:
+`docker pull ghcr.io/wvmscs/<image>:latest`.
 
 ## Update lists
 
