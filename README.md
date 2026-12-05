@@ -13,42 +13,50 @@ group discussions, discussions around a place, private messages.
 This repository holds what NodusRetis publishes: the installers, the web demo, the
 images of the servers and the server lists.
 
-## Installers
+## Applications installers
 
 The NodusRetis installers are on the
 [latest release](https://github.com/wvmscs/nodusretis-org/releases/latest).
 How to check them: [`VERIFY.md`](VERIFY.md).
-
-## Images on ghcr.io
-
-Each image is built for `linux/amd64` and `linux/arm64`.
-
-| Image | What it is | Guide |
-| --- | --- | --- |
-| [`nodusretis-demo`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo) | Web demo: one visitor's NodusRetis | [`demo/README.md`](demo/README.md) |
-| [`nodusretis-demo-caddy`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-caddy) | Web demo: the HTTPS entrance (Caddy) | [`demo/README.md`](demo/README.md) |
-| [`nodusretis-demo-hub`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-hub) | Web demo: the hub that starts one NodusRetis per visitor (JupyterHub) | [`demo/README.md`](demo/README.md) |
-| [`nodusretis-demo-tor`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-tor) | Web demo: the Tor client shared by the visitors | [`demo/README.md`](demo/README.md) |
-| [`nodusretis-relay`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-relay) | Nostr relay (nostr-rs-relay with the additions of NodusRetis) | [`servers/README.md`](servers/README.md) |
-| [`nodusretis-blossom`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-blossom) | Blossom server (blossom2-rs): the files of the NodusRetis nodes, encrypted | [`servers/README.md`](servers/README.md) |
-
-To fetch an image: `docker pull ghcr.io/wvmscs/<image>:latest`.
 
 ## Web demo
 
 Try NodusRetis in your web browser, with nothing to install: what the demo shows, how it
 is organised and how to install it are in [`demo/README.md`](demo/README.md).
 
-## Servers
+The demo is made of four images on ghcr.io:
+
+| Image | What it is |
+| --- | --- |
+| [`nodusretis-demo`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo) | One visitor's NodusRetis |
+| [`nodusretis-demo-caddy`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-caddy) | The HTTPS entrance (Caddy) |
+| [`nodusretis-demo-hub`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-hub) | The hub that starts one NodusRetis per visitor (JupyterHub) |
+| [`nodusretis-demo-tor`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-tor) | The Tor client shared by the visitors |
+
+Each image is built for `linux/amd64` and `linux/arm64`. To fetch one:
+`docker pull ghcr.io/wvmscs/<image>:latest`.
+
+## Servers (Nostr & Blossom)
 
 A Nostr relay and a Blossom server for NodusRetis, with Docker Compose:
 [`servers/README.md`](servers/README.md).
 
-## Server lists
+The two servers are images on ghcr.io:
 
-The NodusRetis nodes read these lists once a day, through Tor unless Tor is turned off.
-They are made each day by the `geo-lists` tool of NodusRetis. A node keeps its last valid
-copy and uses it when it cannot read the lists.
+| Image | What it is |
+| --- | --- |
+| [`nodusretis-relay`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-relay) | Nostr relay (nostr-rs-relay with the additions of NodusRetis) |
+| [`nodusretis-blossom`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-blossom) | Blossom server (blossom2-rs): the files of the NodusRetis nodes, encrypted |
+
+Each image is built for `linux/amd64` and `linux/arm64`. To fetch one:
+`docker pull ghcr.io/wvmscs/<image>:latest`.
+
+## Update lists
+
+The NodusRetis nodes read these lists once a day.
+
+The NodusRetis project makes them each day.
+A node keeps its last valid copy and uses it when it cannot read the lists.
 
 ### `geohash/`: relays of the location channels
 
@@ -62,8 +70,13 @@ NodusRetis is left out of the published lists.
 
 ### `lists/`: recommended lists, signed
 
-Each file is a standard Nostr event, signed by the key of the lists. A node uses a list
-only if the signature is valid and the list is newer than its copy. An administrator can
+Each file holds one Nostr event, written in JSON: the same object that a relay stores.
+The list is in the tags of the event: for example, one `relay` tag for each relay. The
+`sig` field is the signature of the whole event by the key of the lists. Thus a copy
+read from GitHub and a copy read from a relay are checked the same way, and nobody can
+change a list without the key.
+
+A node uses a list only if the signature is valid and the list is newer than its copy. An administrator can
 keep their own list instead (except for the location channels).
 
 | File | Event | Contents |

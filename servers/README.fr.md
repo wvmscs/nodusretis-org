@@ -8,9 +8,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Version anglaise (référence) : [`README.md`](README.md).
 
 Deux images sur ghcr.io :
-`ghcr.io/wvmscs/nodusretis-relay` (relais Nostr) et `ghcr.io/wvmscs/nodusretis-blossom`
-(serveur Blossom blossom2-rs). Le serveur télécharge seulement les images. Rien n'y est
-cloné ni compilé.
+
+| Image | Service |
+| --- | --- |
+| `ghcr.io/wvmscs/nodusretis-relay` | Relais Nostr (nostr-rs-relay avec les ajouts de NodusRetis) |
+| `ghcr.io/wvmscs/nodusretis-blossom` | Serveur Blossom (blossom2-rs) : les fichiers des nœuds NodusRetis, chiffrés |
+
+Le serveur télécharge seulement les images. Rien n'y est cloné ni compilé.
 
 ## Installer
 
@@ -53,10 +57,29 @@ Démarrage :
 docker compose up -d
 ```
 
+Résultat : `docker compose ps` montre `nostr_relay` et `blossom2` avec l'état `Up`.
+
+La machine publie le relais sur le port 40001 et Blossom sur le port 40002. Les
+utilisateurs les joignent par `wss://` et `https://` : placez un proxy HTTPS devant ces
+ports, et donnez ses adresses dans `trusted_proxy` (relais) et `BLOSSOM2_TRUSTED_PROXY`
+(Blossom).
+
 Mise à jour : `docker compose pull && docker compose up -d`.
 
-Les réglages du compose (`.env` facultatif) et les écoutes sont décrits dans
-[`README.md`](README.md). Changer une écoute sans redémarrer :
+## Réglages de compose.yaml (`.env` facultatif)
+
+| Variable | Défaut | Sens |
+| --- | --- | --- |
+| `RELAY_PORTS`, `BLOSSOM2_PORTS` | `40001:8080`, `40002:8000` | Où la machine publie chaque service (`ports` de Docker) |
+| `RELAY_LISTEN` | vide (`[network]` de `nostr-relay/config.toml`) | Où le relais écoute dans son conteneur |
+| `NIP29_RELAY_SECRET` | vide : créée au premier démarrage, gardée dans `nostr-relay/data/nip29.key` | Clé du relais pour les groupes NIP-29 (nsec ou 64 caractères hexadécimaux) |
+| `RELAY_VERSION`, `BLOSSOM_VERSION` | `latest` | L'étiquette de l'image : `latest`, ou un commit de la source pour rester sur cette version |
+
+## Où un service écoute
+
+L'administrateur choisit : une adresse IP, un nom, `:port` (toutes les interfaces, IPv6
+d'abord), `iface:eth0:port`, `unix:/chemin`, plusieurs séparés par des virgules. Un
+changement s'applique sans redémarrage :
 
 - relais : modifier `[network] listen` dans `nostr-relay/config.toml`, puis
   `docker compose kill -s HUP nostr_relay` ;
@@ -74,10 +97,13 @@ curl -s http://127.0.0.1:40003/metrics | head -3
 curl -s http://127.0.0.1:40004/metrics | head -3
 ```
 
-Ports publiés : `RELAY_METRICS_PORTS` (défaut `40003:9100`) et `BLOSSOM2_METRICS_PORTS`
-(défaut `40004:9100`), dans `.env`. La liste des mesures est dans
-`relay-config.example.toml` (`metrics_listen`) et `blossom2-config.example.env`
-(`BLOSSOM2_METRICS_LISTEN`).
+| Variable (`.env`) | Défaut | Sens |
+| --- | --- | --- |
+| `RELAY_METRICS_PORTS` | `40003:9100` | Où la machine publie les métriques du relais |
+| `BLOSSOM2_METRICS_PORTS` | `40004:9100` | Où la machine publie les métriques de Blossom |
+
+La liste des métriques est dans `relay-config.example.toml` (`metrics_listen`) et dans
+`blossom2-config.example.env` (`BLOSSOM2_METRICS_LISTEN`).
 
 ## Agent de supervision (facultatif)
 
@@ -126,5 +152,7 @@ Arrêt : retirer `compose.agent.yaml` de `COMPOSE_FILE`, puis `docker compose up
 
 ## Les images
 
-Chaque image est fabriquée pour `linux/amd64` et `linux/arm64`, seulement à partir du code
-fusionné, et publiée avec deux étiquettes : le commit de la source et `latest`.
+Chaque image est fabriquée pour `linux/amd64` et `linux/arm64`. Elle a deux étiquettes :
+`latest`, la version la plus récente, et le commit de sa source, une version fixe. Pour
+rester sur une version ou revenir à une version, donnez son commit dans `RELAY_VERSION` ou
+`BLOSSOM_VERSION`.

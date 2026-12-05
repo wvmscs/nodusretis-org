@@ -13,42 +13,50 @@ compte, discussions de groupe, discussions autour d'un lieu, messages privés.
 Ce dépôt contient ce que NodusRetis publie : les installeurs, la démo web, les images
 des serveurs et les listes de serveurs.
 
-## Installeurs
+## Installeurs des applications
 
 Les installeurs de NodusRetis sont dans la
 [dernière release](https://github.com/wvmscs/nodusretis-org/releases/latest).
 Comment les vérifier : [`VERIFY.md`](VERIFY.md).
-
-## Images sur ghcr.io
-
-Chaque image est fabriquée pour `linux/amd64` et `linux/arm64`.
-
-| Image | Ce que c'est | Guide |
-| --- | --- | --- |
-| [`nodusretis-demo`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo) | Démo web : le NodusRetis d'un visiteur | [`demo/README.fr.md`](demo/README.fr.md) |
-| [`nodusretis-demo-caddy`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-caddy) | Démo web : l'entrée HTTPS (Caddy) | [`demo/README.fr.md`](demo/README.fr.md) |
-| [`nodusretis-demo-hub`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-hub) | Démo web : l'accueil qui lance un NodusRetis par visiteur (JupyterHub) | [`demo/README.fr.md`](demo/README.fr.md) |
-| [`nodusretis-demo-tor`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-tor) | Démo web : le client Tor partagé par les visiteurs | [`demo/README.fr.md`](demo/README.fr.md) |
-| [`nodusretis-relay`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-relay) | Relais Nostr (nostr-rs-relay avec les ajouts de NodusRetis) | [`servers/README.fr.md`](servers/README.fr.md) |
-| [`nodusretis-blossom`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-blossom) | Serveur Blossom (blossom2-rs) : les fichiers des nœuds NodusRetis, chiffrés | [`servers/README.fr.md`](servers/README.fr.md) |
-
-Pour récupérer une image : `docker pull ghcr.io/wvmscs/<image>:latest`.
 
 ## Démo web
 
 Essayez NodusRetis dans votre navigateur, sans rien installer : ce que montre la démo,
 son organisation et son installation sont dans [`demo/README.fr.md`](demo/README.fr.md).
 
-## Serveurs
+La démo est faite de quatre images sur ghcr.io :
+
+| Image | Ce que c'est |
+| --- | --- |
+| [`nodusretis-demo`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo) | Le NodusRetis d'un visiteur |
+| [`nodusretis-demo-caddy`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-caddy) | L'entrée HTTPS (Caddy) |
+| [`nodusretis-demo-hub`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-hub) | L'accueil qui lance un NodusRetis par visiteur (JupyterHub) |
+| [`nodusretis-demo-tor`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-demo-tor) | Le client Tor partagé par les visiteurs |
+
+Chaque image est fabriquée pour `linux/amd64` et `linux/arm64`. Pour en récupérer une :
+`docker pull ghcr.io/wvmscs/<image>:latest`.
+
+## Serveurs (Nostr et Blossom)
 
 Un relais Nostr et un serveur Blossom pour NodusRetis, avec Docker Compose :
 [`servers/README.fr.md`](servers/README.fr.md).
 
-## Listes de serveurs
+Les deux serveurs sont des images sur ghcr.io :
 
-Les nœuds NodusRetis lisent ces listes une fois par jour, par Tor sauf si Tor est coupé.
-L'outil `geo-lists` de NodusRetis les fabrique chaque jour. Un nœud garde sa dernière copie
-valide et s'en sert quand il ne peut pas lire les listes.
+| Image | Ce que c'est |
+| --- | --- |
+| [`nodusretis-relay`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-relay) | Relais Nostr (nostr-rs-relay avec les ajouts de NodusRetis) |
+| [`nodusretis-blossom`](https://github.com/wvmscs/nodusretis-org/pkgs/container/nodusretis-blossom) | Serveur Blossom (blossom2-rs) : les fichiers des nœuds NodusRetis, chiffrés |
+
+Chaque image est fabriquée pour `linux/amd64` et `linux/arm64`. Pour en récupérer une :
+`docker pull ghcr.io/wvmscs/<image>:latest`.
+
+## Listes de mise à jour
+
+Les nœuds NodusRetis lisent ces listes une fois par jour.
+
+Le projet NodusRetis les fabrique chaque jour.
+Un nœud garde sa dernière copie valide et s'en sert quand il ne peut pas lire les listes.
 
 ### `geohash/` : relais des canaux de lieu
 
@@ -62,10 +70,15 @@ NodusRetis est retiré des listes publiées.
 
 ### `lists/` : listes recommandées, signées
 
-Chaque fichier est un événement Nostr standard, signé par la clé des listes. Un nœud
-n'utilise une liste que si la signature est valide et si la liste est plus récente que sa
-copie. Un administrateur peut garder sa propre liste à la place (sauf pour les canaux de
-lieu).
+Chaque fichier contient un événement Nostr, écrit en JSON : le même objet que celui
+qu'un relais conserve. La liste est dans les étiquettes (tags) de l'événement : par
+exemple, une étiquette `relay` par relais. Le champ `sig` est la signature de tout
+l'événement par la clé des listes. Ainsi, une copie lue sur GitHub et une copie lue sur
+un relais se vérifient de la même façon, et personne ne peut changer une liste sans la clé.
+
+Un nœud n'utilise une liste que si la signature est valide et si la liste est plus récente
+que sa copie. Un administrateur peut garder sa propre liste à la place (sauf pour les
+canaux de lieu).
 
 | Fichier | Événement | Contenu |
 | --- | --- | --- |
