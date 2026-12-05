@@ -11,8 +11,8 @@ Two images on ghcr.io:
 
 | Image | Service |
 | --- | --- |
-| `ghcr.io/wvmscs/nodusretis-relay` | Nostr relay (nostr-rs-relay with the additions of B2) |
-| `ghcr.io/wvmscs/nodusretis-blossom` | Blossom server (blossom2-rs): the files of the B2 nodes, encrypted |
+| `ghcr.io/wvmscs/nodusretis-relay` | Nostr relay (nostr-rs-relay with the additions of NodusRetis) |
+| `ghcr.io/wvmscs/nodusretis-blossom` | Blossom server (blossom2-rs): the files of the NodusRetis nodes, encrypted |
 
 The server only pulls the images. Nothing is cloned or compiled there.
 
@@ -57,6 +57,12 @@ Start:
 docker compose up -d
 ```
 
+Result: `docker compose ps` shows `nostr_relay` and `blossom2` with the status `Up`.
+
+The machine publishes the relay on port 40001 and Blossom on port 40002. The users reach
+them through `wss://` and `https://`: put an HTTPS proxy in front of these ports, and give
+its addresses in `trusted_proxy` (relay) and `BLOSSOM2_TRUSTED_PROXY` (Blossom).
+
 Update: `docker compose pull && docker compose up -d`.
 
 ## Settings of compose.yaml (optional `.env`)
@@ -66,7 +72,17 @@ Update: `docker compose pull && docker compose up -d`.
 | `RELAY_PORTS`, `BLOSSOM2_PORTS` | `40001:8080`, `40002:8000` | Where the machine publishes each service (Docker `ports`) |
 | `RELAY_LISTEN` | empty (`[network]` of `nostr-relay/config.toml`) | Where the relay listens in its container |
 | `NIP29_RELAY_SECRET` | empty: made at the first start, kept in `nostr-relay/data/nip29.key` | Key of the relay for NIP-29 groups (nsec or 64 hex characters) |
-| `RELAY_VERSION`, `BLOSSOM_VERSION` | `latest` | An image tag (a commit of the source) |
+| `RELAY_VERSION`, `BLOSSOM_VERSION` | `latest` | The tag of the image: `latest`, or a commit of the source to stay on that version |
+
+## Where a service listens
+
+The administrator chooses: an IP address, a name, `:port` (every interface, IPv6 first),
+`iface:eth0:port`, `unix:/path`, several separated by commas. A change applies without a
+restart:
+
+- relay: edit `[network] listen` in `nostr-relay/config.toml`, then
+  `docker compose kill -s HUP nostr_relay`;
+- Blossom: `docker compose exec blossom2 blossom2-rs listen <endpoints>`.
 
 ## Metrics
 
@@ -90,7 +106,7 @@ The metrics are listed in `relay-config.example.toml` (`metrics_listen`) and in
 
 ## Supervision agent (optional)
 
-For an operator who agreed with NodusRetis to share the state of its servers. The agent
+For an operator who agreed with NodusRetis to share the state of their servers. The agent
 sends only the metrics of a closed list: no address, no key, no user. It opens no port.
 You receive a token and an address from NodusRetis.
 
@@ -125,16 +141,6 @@ Stop: remove `compose.agent.yaml` from `COMPOSE_FILE`, then `docker compose up -
 | `METRICS_AGENT_VERSION` | `latest` | An image tag |
 | `RELAY_METRICS_LISTEN`, `BLOSSOM2_METRICS_LISTEN` | `:9100` | Where the services give their metrics in their container |
 
-## Where a service listens
-
-The administrator chooses: an IP address, a name, `:port` (every interface, IPv6 first),
-`iface:eth0:port`, `unix:/path`, several separated by commas. A change applies without a
-restart:
-
-- relay: edit `[network] listen` in `nostr-relay/config.toml`, then
-  `docker compose kill -s HUP nostr_relay`;
-- Blossom: `docker compose exec blossom2 blossom2-rs listen <endpoints>`.
-
 ## Credits
 
 - The relay is based on [nostr-rs-relay](https://git.sr.ht/~gheartsfield/nostr-rs-relay),
@@ -145,5 +151,6 @@ restart:
 
 ## The images
 
-Each image is built for `linux/amd64` and `linux/arm64`, only from merged code, and
-published with two tags: the source commit and `latest`.
+Each image is built for `linux/amd64` and `linux/arm64`. It has two tags: `latest`, the
+newest version, and the commit of its source, a fixed version. To stay on a version or
+go back to one, give its commit in `RELAY_VERSION` or `BLOSSOM_VERSION`.
