@@ -148,3 +148,64 @@ docker compose --env-file demo.env pull
 docker pull ghcr.io/wvmscs/nodusretis-demo:latest
 docker compose --env-file demo.env up -d
 ```
+
+### Derrière un proxy NGINX
+
+Pour le cas où NGINX, sur un autre ordinateur, reçoit les ports 80 et 443 du nom de la
+démo. NGINX termine HTTPS avec son propre certificat et passe les requêtes à la démo, en
+HTTP. La démo n'a alors pas de certificat à elle.
+
+Dans les exemples ci-dessous, le nom est `demo.votredomaine.fr`, il est dirigé vers
+l'ordinateur de NGINX, et l'ordinateur de la démo a l'adresse `192.0.2.10`.
+
+**1. Sur l'ordinateur de la démo**, dans le compte de la démo, dans le dossier de
+`demo.env` :
+
+```sh
+sed -i -e "/^DEMO_SCHEME=/d" \
+  -e "s|^DEMO_HTTP_PORT=.*|DEMO_HTTP_PORT=8080|" \
+  -e "s|^DEMO_HTTPS_PORT=.*|DEMO_HTTPS_PORT=8443|" demo.env
+echo "DEMO_SCHEME=http" >> demo.env
+docker compose --env-file demo.env up -d
+```
+
+Avec le script, le fichier des réglages est `~/.config/nodusretis-demo/demo.env` : lancez
+les mêmes `sed` et `echo` sur lui, puis `bash install.sh`.
+
+La démo répond maintenant en HTTP sur le port 8080, et seulement pour son nom. Laissez
+seulement l'ordinateur de NGINX joindre ce port.
+
+**2. Sur l'ordinateur de NGINX** (Debian ou Ubuntu), en administrateur :
+
+```sh
+apt install nginx certbot python3-certbot-nginx
+
+# Le nom de la démo, et l'ordinateur de la démo avec son port.
+host=demo.votredomaine.fr
+demo=192.0.2.10:8080
+
+# Le certificat du nom, renouvelé par certbot.
+certbot certonly --nginx -d "$host"
+
+curl -fsSL -o /etc/nginx/conf.d/nodusretis-demo.conf \
+  https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo/nginx/nodusretis-demo.conf
+sed -i -e "s|demo.example.org|$host|g" -e "s|192.0.2.10:8080|$demo|" \
+  /etc/nginx/conf.d/nodusretis-demo.conf
+
+nginx -t && systemctl reload nginx
+```
+
+Le fichier [`nginx/nodusretis-demo.conf`](nginx/nodusretis-demo.conf), commenté :
+
+- port 80 : les vérifications du certificat, et les visiteurs envoyés vers HTTPS ;
+- port 443 : HTTPS avec le certificat de `certbot`, puis les requêtes passées à la démo
+  avec le nom conservé (la démo n'accepte que son propre nom) ;
+- pas de mise en mémoire tampon et un délai d'une heure : la page reçoit ses messages sur
+  une connexion gardée ouverte ;
+- jusqu'à 10 Mo par requête : les fichiers qu'envoie un visiteur (`DEMO_MAX_UPLOAD_MB`,
+  8 Mo par défaut) ;
+- pas de journal des accès : la démo ne garde aucune adresse de visiteur.
+
+**Résultat.** `nginx -t` affiche `test is successful`. `curl -I http://demo.votredomaine.fr/`
+répond `301` vers `https://`. https://demo.votredomaine.fr/ ouvre la page d'entrée de la
+démo, avec le certificat de l'ordinateur de NGINX.
