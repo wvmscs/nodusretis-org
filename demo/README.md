@@ -145,3 +145,63 @@ docker compose --env-file demo.env pull
 docker pull ghcr.io/wvmscs/nodusretis-demo:latest
 docker compose --env-file demo.env up -d
 ```
+
+### Behind an NGINX proxy
+
+Use this when NGINX, on another computer, receives ports 80 and 443 of the demo's name.
+NGINX ends HTTPS with its own certificate and passes the requests to the demo, in HTTP.
+The demo then has no certificate of its own.
+
+In the examples below, the name is `demo.yourdomain.org`, it points to the NGINX
+computer, and the demo's computer has the address `192.0.2.10`.
+
+**1. On the demo's computer**, in the account of the demo, in the folder of `demo.env`:
+
+```sh
+sed -i -e "/^DEMO_SCHEME=/d" \
+  -e "s|^DEMO_HTTP_PORT=.*|DEMO_HTTP_PORT=8080|" \
+  -e "s|^DEMO_HTTPS_PORT=.*|DEMO_HTTPS_PORT=8443|" demo.env
+echo "DEMO_SCHEME=http" >> demo.env
+docker compose --env-file demo.env up -d
+```
+
+With the script, the settings file is `~/.config/nodusretis-demo/demo.env`: run the same
+`sed` and `echo` on it, then `bash install.sh`.
+
+The demo now answers in HTTP on port 8080, and only for its name. Let only the NGINX
+computer reach this port.
+
+**2. On the NGINX computer** (Debian or Ubuntu), as administrator:
+
+```sh
+apt install nginx certbot python3-certbot-nginx
+
+# The demo's name, and the demo's computer with its port.
+host=demo.yourdomain.org
+demo=192.0.2.10:8080
+
+# The certificate of the name, renewed by certbot.
+certbot certonly --nginx -d "$host"
+
+curl -fsSL -o /etc/nginx/conf.d/nodusretis-demo.conf \
+  https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo/nginx/nodusretis-demo.conf
+sed -i -e "s|demo.example.org|$host|g" -e "s|192.0.2.10:8080|$demo|" \
+  /etc/nginx/conf.d/nodusretis-demo.conf
+
+nginx -t && systemctl reload nginx
+```
+
+The file [`nginx/nodusretis-demo.conf`](nginx/nodusretis-demo.conf), commented:
+
+- port 80: the certificate's checks, and the visitors sent to HTTPS;
+- port 443: HTTPS with the certificate of `certbot`, then the requests passed to the demo
+  with the name kept (the demo accepts only its own name);
+- no buffering and a timeout of one hour: the page receives its messages on a connection
+  kept open;
+- up to 10 MB per request: the files a visitor sends (`DEMO_MAX_UPLOAD_MB`, 8 MB by
+  default);
+- no access log: the demo keeps no visitor address.
+
+**Result.** `nginx -t` prints `test is successful`. `curl -I http://demo.yourdomain.org/`
+answers `301` towards `https://`. https://demo.yourdomain.org/ opens the demo's entrance
+page, with the certificate of the NGINX computer.

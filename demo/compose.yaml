@@ -45,7 +45,9 @@ services:
     # Caddy with the entrance page and the release's page files.
     image: "ghcr.io/wvmscs/nodusretis-demo-caddy:${DEMO_VERSION:-latest}"
     environment:
-      DEMO_HOST: "${DEMO_HOST:?set DEMO_HOST in demo.env}"
+      # Caddy's site address: https://<name> (its own Let's Encrypt certificate) or, behind
+      # a proxy that ends HTTPS, http://<name> (DEMO_SCHEME in demo.env).
+      DEMO_HOST: "${DEMO_SCHEME:-https}://${DEMO_HOST:?set DEMO_HOST in demo.env}"
       DEMO_REPORT_CONTACT: "${DEMO_REPORT_CONTACT:?set DEMO_REPORT_CONTACT in demo.env}"
       DEMO_MAX_AGE_SECONDS: "${DEMO_MAX_AGE_SECONDS:-300}"
     ports:
