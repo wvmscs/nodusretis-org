@@ -22,7 +22,8 @@ How to check them: [`VERIFY.md`](VERIFY.md).
 ## Web demo
 
 Try NodusRetis in your web browser, with nothing to install: what the demo shows, how it
-is organised and how to install it are in [`demo/README.md`](demo/README.md).
+is organised and how to install it are in [`demo/README.md`](demo/README.md). Behind an
+NGINX proxy that ends HTTPS: [`demo/README.md`, "Behind an NGINX proxy"](demo/README.md#behind-an-nginx-proxy).
 
 The demo is made of four images on ghcr.io:
 

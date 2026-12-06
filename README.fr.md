@@ -23,6 +23,7 @@ Comment les vérifier : [`VERIFY.md`](VERIFY.md).
 
 Essayez NodusRetis dans votre navigateur, sans rien installer : ce que montre la démo,
 son organisation et son installation sont dans [`demo/README.fr.md`](demo/README.fr.md).
+Derrière un proxy NGINX qui termine HTTPS : [`demo/README.fr.md`, « Derrière un proxy NGINX »](demo/README.fr.md#derrière-un-proxy-nginx).
 
 La démo est faite de quatre images sur ghcr.io :
 
