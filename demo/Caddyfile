@@ -25,6 +25,14 @@
 		root * /srv/page
 		file_server
 	}
+	# The hub's own pages (its home page, its API tokens) are not for visitors: back to
+	# the entrance page.
+	handle /hub/home* {
+		redir / 302
+	}
+	handle /hub/token* {
+		redir / 302
+	}
 	handle {
 		reverse_proxy hub:8000
 	}
