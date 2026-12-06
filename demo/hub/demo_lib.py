@@ -30,11 +30,14 @@ LANGUAGES = ("fr", "en")
 WARNING_SECONDS = 30
 
 
+REFUSED_PREFIX = "demo: the hub does not start: "
+
+
 class StartRefused(SystemExit):
     """A condition of the demo is missing: the hub stops with this message."""
 
     def __init__(self, message):
-        super().__init__(f"demo: the hub does not start: {message}")
+        super().__init__(REFUSED_PREFIX + message)
 
 
 def read_texts(path):

@@ -193,6 +193,9 @@ c.JupyterHub.services = [
         # Where the session page listens, behind the hub's proxy: the administrator's
         # choice (DEMO_SESSION_URL), by default the hub's own name on the demo's networks.
         "url": env("DEMO_SESSION_URL", "http://hub:10101"),
+        # Part of the demo: no OAuth confirmation page for the visitor (JupyterHub 5.3.0,
+        # services/service.py line 252, apihandlers/auth.py line 206).
+        "oauth_no_confirm": True,
         "command": [sys.executable, os.path.join(os.path.dirname(templates), "session.py")],
         "environment": {
             "DEMO_TEXTS_DIR": texts_dir,

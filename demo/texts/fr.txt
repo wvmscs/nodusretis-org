@@ -4,11 +4,13 @@
 # Textes de la démo NodusRetis, en français.
 # Une ligne par texte : nom = texte. Les lignes qui commencent par # sont ignorées.
 # Modifiez seulement le texte à droite du signe =. Effet à la prochaine page ouverte,
-# sans redémarrage. Il manque un nom : le hub refuse de démarrer et le nomme.
+# sans redémarrage. Il manque un nom : le hub refuse de démarrer et le nomme ; pendant que
+# la démo tourne, le hub passe « unhealthy » et le nomme.
+# end_text : les données sont effacées au plus 2 × DEMO_CULL_EVERY_SECONDS (1 minute) après la fin.
 
 warning = Votre essai se termine dans 30 secondes.
 end_title = Merci d'avoir essayé NodusRetis !
-end_text = Votre démo est terminée et ses données sont effacées. Pour continuer, installez NodusRetis sur votre propre appareil ou votre propre serveur : c'est la meilleure façon de l'utiliser.
+end_text = Votre démo est terminée et ses données seront effacées dans la minute. Pour continuer, installez NodusRetis sur votre propre appareil ou votre propre serveur : c'est la meilleure façon de l'utiliser.
 end_install_label = Télécharger NodusRetis
 end_install_url = https://github.com/wvmscs/nodusretis-org/releases/latest
 full_title = La démo est pleine.

@@ -7,12 +7,14 @@
 # updates. Everything runs in rootless Docker, never in a Docker running as root.
 #
 #   curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo/install.sh
-#   bash install.sh --host demo.example.org --contact abuse@example.org
+#   bash install.sh --host demo.example.org --contact abuse@example.org --legal <address>
 #
 # Nothing is built here: the images are on ghcr.io, made from each published release,
-# and docker compose pulls them. Without Docker, it installs rootless Docker in the account
-# with Docker's own installer (https://get.docker.com/rootless), and the compose plugin from
-# Docker's release.
+# and docker compose pulls them. The demo's files (compose.yaml, demo.env.example, texts)
+# come from the hub image of DEMO_VERSION, so that the files and the images go together.
+# Without Docker, it installs rootless Docker DOCKER_VERSION in the account from Docker's
+# static files, and the compose plugin COMPOSE_VERSION from Docker's release, each file
+# checked against its published SHA-256.
 
 if [ -z "${BASH_VERSION:-}" ]; then
     exec bash "$0" "$@"
@@ -21,9 +23,9 @@ fi
 set -euo pipefail
 
 PRODUCT="NodusRetis demo"
-# compose.yaml, demo.env.example and stop-instance.sh: beside this script when it runs
-# from a copy of the repository, otherwise from here.
-FILES_URL="${DEMO_FILES_URL:-https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo}"
+# The versions installed when the account has no Docker (demo/README.md gives the same).
+DOCKER_VERSION=29.10.1
+COMPOSE_VERSION=5.8.1
 
 # The account's own folders: settings and texts (kept), the demo's files (replaced at
 # each update), the command to stop a reported instance.
@@ -31,6 +33,9 @@ CONFIG_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/nodusretis-demo"
 ENV_FILE="${CONFIG_DIR}/demo.env"
 DATA="${XDG_DATA_HOME:-${HOME}/.local/share}/nodusretis-demo"
 BIN="${HOME}/.local/bin"
+# Downloads, removed at the end.
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
 
 HOST=""
 CONTACT=""
@@ -95,15 +100,15 @@ user_session() {
     [ -d "$XDG_RUNTIME_DIR" ] ||
         die "no user session (${XDG_RUNTIME_DIR}): log in to this account itself (ssh), not with su"
     export DOCKER_HOST="unix://${XDG_RUNTIME_DIR}/docker.sock"
-    # Where Docker's rootless installer puts its programs.
+    # Where Docker's static files are put (~/bin) and this demo's command (~/.local/bin).
     export PATH="${HOME}/bin:${HOME}/.local/bin:${PATH}"
 }
 
-# Docker's own rootless installer (https://get.docker.com/rootless), in this account,
-# without root; then the compose plugin, also in this account.
+# Rootless Docker in this account, without root (Docker's static files of DOCKER_VERSION
+# and its rootless setup tool); then the compose plugin, also in this account.
 rootless_docker() {
     local tool
-    for tool in curl sha256sum; do
+    for tool in curl sha256sum tar; do
         command -v "$tool" >/dev/null 2>&1 || die "missing command: ${tool}"
     done
     if ! docker info --format '{{json .SecurityOptions}}' 2>/dev/null | grep -q rootless; then
@@ -111,18 +116,20 @@ rootless_docker() {
             die "rootless Docker needs newuidmap (Debian package uidmap), missing on this computer"
         grep -q "^$(id -un):" /etc/subuid ||
             die "rootless Docker needs subordinate ids for $(id -un) in /etc/subuid, missing on this computer"
-        if command -v dockerd-rootless-setuptool.sh >/dev/null 2>&1; then
-            # Docker's packages are there with their rootless tools: set up this account.
-            info "rootless Docker for $(id -un) (dockerd-rootless-setuptool.sh)"
-            dockerd-rootless-setuptool.sh install
-        else
-            info "rootless Docker for $(id -un) (https://get.docker.com/rootless)"
-            local script
-            script="$(mktemp)"
-            curl -fsSL https://get.docker.com/rootless -o "$script"
-            sh "$script"
-            rm -f "$script"
+        if ! command -v dockerd-rootless-setuptool.sh >/dev/null 2>&1; then
+            info "rootless Docker ${DOCKER_VERSION} for $(id -un) (Docker's static files)"
+            local d="https://download.docker.com/linux/static/stable/$(uname -m)" f
+            mkdir -p "${HOME}/bin"
+            for f in "docker-${DOCKER_VERSION}.tgz" "docker-rootless-extras-${DOCKER_VERSION}.tgz"; do
+                checked_download "${d}/${f}"
+                tar -xzf "${TMP}/${f}" -C "${HOME}/bin" --strip-components=1
+            done
+            export PATH="${HOME}/bin:${PATH}"
         fi
+        # Docker's rootless tools set up this account (Docker's own packages, or the files
+        # above).
+        info "rootless Docker for $(id -un) (dockerd-rootless-setuptool.sh)"
+        dockerd-rootless-setuptool.sh install
     fi
     systemctl --user enable --now docker.service >/dev/null 2>&1 || true
     # The account's services run without a login and after a reboot.
@@ -137,18 +144,20 @@ rootless_docker() {
     docker info --format '{{json .SecurityOptions}}' 2>/dev/null | grep -q rootless ||
         die "the Docker on ${DOCKER_HOST} is not rootless: nothing was installed"
     if ! docker compose version >/dev/null 2>&1; then
-        info "docker compose for $(id -un) (Docker's release on GitHub)"
-        local dir="${DOCKER_CONFIG:-${HOME}/.docker}/cli-plugins" url
-        url="https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)"
+        info "docker compose ${COMPOSE_VERSION} for $(id -un) (Docker's release on GitHub)"
+        local dir="${DOCKER_CONFIG:-${HOME}/.docker}/cli-plugins" name
+        name="docker-compose-linux-$(uname -m)"
+        checked_download "https://github.com/docker/compose/releases/download/v${COMPOSE_VERSION}/${name}"
         mkdir -p "$dir"
-        curl -fsSL "$url" -o "${dir}/docker-compose.new"
-        local sum
-        sum="$(curl -fsSL "${url}.sha256" | cut -d' ' -f1)"
-        [ "$(sha256sum "${dir}/docker-compose.new" | cut -d' ' -f1)" = "$sum" ] ||
-            die "docker compose: SHA-256 mismatch"
-        chmod 0755 "${dir}/docker-compose.new"
-        mv "${dir}/docker-compose.new" "${dir}/docker-compose"
+        install -m 0755 "${TMP}/${name}" "${dir}/docker-compose"
     fi
+}
+
+# A file of a fixed version into TMP, checked against the SHA-256 published beside it.
+checked_download() {
+    local url="$1"
+    (cd "$TMP" && curl -fsSLO "$url" && curl -fsSL "${url}.sha256" | sha256sum -c --quiet) ||
+        die "cannot get or check ${url}"
 }
 
 # What the account may not have, read from the settings: the ports of the entrance, and
@@ -254,17 +263,23 @@ instance_image() {
     printf '%s\n' "${image:-ghcr.io/wvmscs/nodusretis-demo:${version:-latest}}"
 }
 
-# This folder's files, into dir.
+# The demo's files, into dir: beside this script when it runs from a copy of the
+# repository, otherwise from the hub image of DEMO_VERSION (the images' version).
 fetch_files() {
-    local dir="$1" here f
+    local dir="$1" here f version hub
     here="$(cd "$(dirname "$0")" && pwd)"
-    mkdir -p "$dir"
+    version="$(setting DEMO_VERSION 2>/dev/null || true)"
+    hub="ghcr.io/wvmscs/nodusretis-demo-hub:${version:-latest}"
     mkdir -p "${dir}/texts"
+    if [ ! -f "${here}/Dockerfile" ]; then
+        docker pull --quiet "$hub" >/dev/null || die "cannot get ${hub}"
+    fi
     for f in compose.yaml demo.env.example stop-instance.sh texts/fr.txt texts/en.txt; do
-        if [ -f "${here}/${f}" ] && [ -f "${here}/Dockerfile" ]; then
+        if [ -f "${here}/Dockerfile" ]; then
             cp "${here}/${f}" "${dir}/${f}"
         else
-            curl -fsSL "${FILES_URL}/${f}" -o "${dir}/${f}" || die "cannot get ${FILES_URL}/${f}"
+            docker run --rm "$hub" cat "/srv/demo/${f}" >"${dir}/${f}" ||
+                die "cannot get /srv/demo/${f} from ${hub}"
         fi
     done
 }

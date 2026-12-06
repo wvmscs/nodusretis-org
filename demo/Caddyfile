@@ -51,15 +51,11 @@
 	handle {
 		reverse_proxy hub:8000
 	}
-	# The log keeps the visitor's address (client_ip), not the cookies. Its rotation is the
-	# administrator's, with the standard tools (docker's log options, logrotate).
+	# The log keeps the visitor's address (client_ip). Caddy writes the values of Cookie,
+	# Set-Cookie and Authorization as REDACTED in every log (Caddy 2.11.9,
+	# internal/logmarshalers.go line 26). Its rotation is the administrator's, with the
+	# standard tools (docker's log options, logrotate).
 	log {
 		output stdout
-		format filter {
-			wrap json
-			fields {
-				request>headers>Cookie delete
-			}
-		}
 	}
 }

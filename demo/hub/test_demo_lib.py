@@ -168,3 +168,21 @@ class CaddyStart(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Health(unittest.TestCase):
+    """Texts changed while the demo runs: the health check reports them."""
+
+    def test_texts_changed_while_running(self):
+        import health
+
+        with tempfile.TemporaryDirectory() as d:
+            full = "".join(f"{n} = x\n" for n in demo_lib.TEXT_NAMES)
+            write(os.path.join(d, "fr.txt"), full)
+            write(os.path.join(d, "en.txt"), full)
+            self.assertIsNone(health.texts_problem(d))
+            write(os.path.join(d, "en.txt"), full.replace("end_text = x\n", ""))
+            problem = health.texts_problem(d)
+            self.assertIn("en.txt", problem)
+            self.assertIn("end_text", problem)
+            self.assertNotIn("does not start", problem)

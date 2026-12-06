@@ -50,7 +50,8 @@ What the demo does not show:
 ### Inputs
 
 - The visitors' browsers, through the HTTPS front (Caddy). The front logs each request
-  with the visitor's address (behind a proxy: `DEMO_TRUSTED_PROXIES`), without cookies.
+  with the visitor's address (behind a proxy: `DEMO_TRUSTED_PROXIES`); Caddy writes the
+  values of cookies and authorisations as `REDACTED`.
 - Each visitor's instance is a B2 node of the published release: it reads the relays and
   lists of a B2 node, through the demo's Tor container only.
 - The settings of `demo.env`, and the texts shown to the visitors (`texts/fr.txt`,
@@ -60,7 +61,7 @@ What the demo does not show:
 
 | Data | Where | Kept |
 | --- | --- | --- |
-| A visitor's node (identity, messages, files) | The instance's memory file system (`DEMO_DATA_SIZE`, 64 MB) | Until the instance is removed: at the first check (`DEMO_CULL_EVERY_SECONDS`) after `DEMO_MAX_AGE_SECONDS` (5 minutes). |
+| A visitor's node (identity, messages, files) | The instance's memory file system (`DEMO_DATA_SIZE`, 64 MB) | Until the instance is removed: at most 2 × `DEMO_CULL_EVERY_SECONDS` (1 minute) after `DEMO_MAX_AGE_SECONDS` (5 minutes). |
 | Logs (with the visitors' addresses) | Docker's logs of the containers | No limit set by the demo: their rotation is yours (Docker's log options, logrotate). |
 | The instances' metrics list | Volume `demo-targets` | Rewritten at each start and stop of an instance. |
 | Hub state (instances in use) | Volume `hub-state` (JupyterHub's base) | Updated at each start and removal. |
@@ -143,24 +144,36 @@ are in `~/.config/nodusretis-demo/texts/`: yours to change, kept at each update.
 In the account that will run the demo:
 
 ```bash
-# Docker and its compose plugin
-curl -fsSL https://get.docker.com/rootless | sh
+# Docker 29.10.1, rootless, and its compose plugin 5.8.1: versions fixed, each file
+# checked against its published SHA-256.
+a="$(uname -m)"
+d="https://download.docker.com/linux/static/stable/$a"
+c="https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-$a"
+tmp="$(mktemp -d)"
+for f in "$d/docker-29.10.1.tgz" "$d/docker-rootless-extras-29.10.1.tgz" "$c"; do
+  (cd "$tmp" && curl -fsSLO "$f" && curl -fsSL "$f.sha256" | sha256sum -c)
+done
+mkdir -p ~/bin ~/.docker/cli-plugins
+tar -xzf "$tmp/docker-29.10.1.tgz" -C ~/bin --strip-components=1
+tar -xzf "$tmp/docker-rootless-extras-29.10.1.tgz" -C ~/bin --strip-components=1
+install -m 0755 "$tmp/docker-compose-linux-$a" ~/.docker/cli-plugins/docker-compose
+export PATH="$HOME/bin:$PATH"
+dockerd-rootless-setuptool.sh install
+export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
 
-export PATH="$HOME/bin:$PATH" DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
-mkdir -p ~/.docker/cli-plugins
-curl -fsSL -o ~/.docker/cli-plugins/docker-compose \
-  "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)"
-chmod +x ~/.docker/cli-plugins/docker-compose
-
-
-# The demo's files and settings
-base=https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo
-curl -fsSLO "$base/compose.yaml"
-curl -fsSL -o demo.env "$base/demo.env.example"
+# The demo's files and settings, taken from the hub image of the version you install:
+# the files and the images always go together. latest, or a release's tag.
+v=latest
+hub="ghcr.io/wvmscs/nodusretis-demo-hub:$v"
+docker pull "$hub"
+docker run --rm "$hub" cat /srv/demo/compose.yaml > compose.yaml
+docker run --rm "$hub" cat /srv/demo/demo.env.example > demo.env
 mkdir -p texts
-curl -fsSL -o texts/fr.txt "$base/texts/fr.txt"
-curl -fsSL -o texts/en.txt "$base/texts/en.txt"
-sed -i -e "s|^DEMO_HOST=.*|DEMO_HOST=demo.yourdomain.org|" \
+docker run --rm "$hub" cat /srv/demo/texts/fr.txt > texts/fr.txt
+docker run --rm "$hub" cat /srv/demo/texts/en.txt > texts/en.txt
+chmod 600 demo.env
+sed -i -e "s|^DEMO_VERSION=.*|DEMO_VERSION=$v|" \
+  -e "s|^DEMO_HOST=.*|DEMO_HOST=demo.yourdomain.org|" \
   -e "s|^DEMO_REPORT_CONTACT=.*|DEMO_REPORT_CONTACT=abuse@yourdomain.org|" \
   -e "s|^DEMO_LEGAL_NOTICE=.*|DEMO_LEGAL_NOTICE=https://yourdomain.org/legal-notice|" \
   -e "s|^DEMO_ENV_FILE=.*|DEMO_ENV_FILE=$PWD/demo.env|" \
@@ -174,20 +187,26 @@ sudo loginctl enable-linger "$USER"
 ```
 
 The texts shown to the visitors are in `texts/fr.txt` and `texts/en.txt`: change them
-as you wish, without a restart.
+as you wish, without a restart. A text removed while the demo runs: `docker compose ps`
+shows the hub `unhealthy`, and `docker inspect` gives the reason.
 
-Update:
+Update, with the version in `DEMO_VERSION` (`latest`, or the new release's tag):
 
 ```sh
-base=https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo
-curl -fsSLO "$base/compose.yaml"
+v=latest
+sed -i -e "s|^DEMO_VERSION=.*|DEMO_VERSION=$v|" demo.env
+hub="ghcr.io/wvmscs/nodusretis-demo-hub:$v"
+docker pull "$hub"
+docker run --rm "$hub" cat /srv/demo/compose.yaml > compose.yaml
 docker compose --env-file demo.env pull
 docker compose --env-file demo.env up -d
 ```
 
-Your `demo.env` and your texts are kept. A setting or a text added by the new version:
-the container concerned does not start and names it (`docker compose --env-file demo.env
-logs hub caddy`); add it, from `$base/demo.env.example` or `$base/texts/`.
+`compose.yaml` comes from the hub image that `docker compose pull` then uses: the files
+and the images are of the same version. Your `demo.env` and your texts are kept. A
+setting or a text added by the new version: the container concerned does not start and
+names it (`docker compose --env-file demo.env logs hub caddy`); add it, from
+`docker run --rm "$hub" cat /srv/demo/demo.env.example` or `/srv/demo/texts/`.
 
 ### Behind an NGINX proxy
 

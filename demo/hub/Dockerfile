@@ -41,6 +41,10 @@ COPY demo/hub/templates /srv/jupyterhub/templates
 WORKDIR /srv/jupyterhub
 # The default texts; the server's own folder replaces them (compose.yaml).
 COPY demo/texts /srv/jupyterhub/texts
+# The demo's own files, of this same version, for the administrator (demo/README.md):
+# docker run --rm <this image> cat /srv/demo/compose.yaml
+COPY demo/compose.yaml demo/demo.env.example demo/stop-instance.sh /srv/demo/
+COPY demo/texts /srv/demo/texts
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s \
     CMD ["python3", "/srv/jupyterhub/health.py"]
 CMD ["jupyterhub", "-f", "/srv/jupyterhub/jupyterhub_config.py"]
