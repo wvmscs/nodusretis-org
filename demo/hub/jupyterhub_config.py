@@ -106,7 +106,7 @@ c.JupyterHub.services = [
             f"--timeout={env('DEMO_IDLE_SECONDS', '7200')}",
             f"--max-age={env('DEMO_MAX_AGE_SECONDS', '300')}",
             f"--cull-every={env('DEMO_CULL_EVERY_SECONDS', '30')}",
-            "--cull-users",
+            "--cull-users=True",
         ],
     },
     {

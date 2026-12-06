@@ -9,13 +9,14 @@
 # For another architecture, no program of that architecture runs (no QEMU): the RUN
 # steps run on the build machine and fetch the target's files, which are only copied.
 
-# --- Python packages for the target: wheels fetched by the build machine's pip.
+# --- Python packages for the target: wheels fetched by the build machine's pip. The idle
+# culler's version is fixed: its options change between versions (jupyterhub_config.py).
 FROM --platform=$BUILDPLATFORM docker.io/library/python:3.13-slim-trixie AS hub-py
 ARG TARGETARCH
 ARG JUPYTERHUB_VERSION=5.3.0
 COPY demo/pip-target.sh /usr/local/bin/pip-target
 RUN pip-target "$TARGETARCH" /py "jupyterhub==${JUPYTERHUB_VERSION}" dockerspawner \
-    jupyterhub-idle-culler jupyterhub-tmpauthenticator
+    jupyterhub-idle-culler==2.0.0 jupyterhub-tmpauthenticator
 
 # --- configurable-http-proxy, written in JavaScript only: installed by the build
 # machine's npm, the same files for every architecture.
