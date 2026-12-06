@@ -1,0 +1,20 @@
+{# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs) #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{# « The demo is full »: the hub answers 429 when every place is taken
+   (active_server_limit) or too many instances are starting (concurrent_spawn_limit);
+   JupyterHub then shows 429.html (handlers/base.py, write_error). The texts come from the
+   demo's texts files, in the browser's language, through the session service. #}
+{% extends "error.html" %}
+{% block h1_error %}<h1 id="full-title"></h1>{% endblock h1_error %}
+{% block error_detail %}<p id="full-text"></p>{% endblock error_detail %}
+{% block script %}
+  {{ super() }}
+  <script type="text/javascript">
+    fetch("/services/session/full", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (t) {
+        document.getElementById("full-title").textContent = t.title;
+        document.getElementById("full-text").textContent = t.text;
+      });
+  </script>
+{% endblock script %}

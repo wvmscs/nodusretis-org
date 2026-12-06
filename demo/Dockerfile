@@ -13,11 +13,16 @@
 # So no QEMU is needed.
 
 # --- The release, checked and unpacked.
-FROM --platform=$BUILDPLATFORM docker.io/library/debian:trixie-slim AS release
+FROM --platform=$BUILDPLATFORM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS release
 ARG RELEASE_TAG
 ARG RELEASE_REPO=wvmscs/nodusretis-org
 ARG SIGNER_FINGERPRINT=9934918FAC077C3D02BFFF1D405354B48708C96F
 ARG TARGETARCH
+# Debian's packages as they were on DEBIAN_SNAPSHOT (snapshot.debian.org): the same
+# versions at every build.
+ARG DEBIAN_SNAPSHOT=20261206T000000Z
+RUN printf 'Types: deb\nURIs: http://snapshot.debian.org/archive/debian/%s\nSuites: trixie trixie-updates\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\nCheck-Valid-Until: no\n\nTypes: deb\nURIs: http://snapshot.debian.org/archive/debian-security/%s\nSuites: trixie-security\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\nCheck-Valid-Until: no\n' \
+    "$DEBIAN_SNAPSHOT" "$DEBIAN_SNAPSHOT" >/etc/apt/sources.list.d/debian.sources
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gnupg xz-utils \
     && rm -rf /var/lib/apt/lists/*
 COPY signer.pub.asc /release/signer.pub.asc
@@ -44,14 +49,14 @@ RUN set -eu; \
     rm -rf payload NodusRetis-linux.sh
 
 # --- Python packages of an instance, for the target architecture: pip of the build
-# machine fetches the target's wheels (--platform), nothing of the target runs. The
-# version of jupyterhub follows the hub's.
-FROM docker.io/library/python:3.13-slim-trixie AS instance-base
-FROM --platform=$BUILDPLATFORM docker.io/library/python:3.13-slim-trixie AS instance-py
+# machine fetches the target's wheels (--platform), nothing of the target runs. Every
+# package at a fixed version: demo/instance/requirements.txt (jupyterhub as the hub's).
+FROM docker.io/library/python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS instance-base
+FROM --platform=$BUILDPLATFORM docker.io/library/python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS instance-py
 ARG TARGETARCH
-ARG JUPYTERHUB_VERSION=5.3.0
 COPY demo/pip-target.sh /usr/local/bin/pip-target
-RUN pip-target "$TARGETARCH" /py "jupyterhub==${JUPYTERHUB_VERSION}" jhsingle-native-proxy==0.8.3
+COPY demo/instance/requirements.txt /tmp/requirements.txt
+RUN pip-target "$TARGETARCH" /py -r /tmp/requirements.txt
 # The account `visitor` (uid 1000), added to the target image's own files.
 COPY --from=instance-base /etc/passwd /etc/group /accounts/etc/
 RUN echo 'visitor:x:1000:1000::/home/visitor:/usr/sbin/nologin' >>/accounts/etc/passwd \
@@ -77,11 +82,16 @@ WORKDIR /data
 # remove it; --progressive: the page's event stream goes through as it comes.
 # Where the proxy listens: DEMO_PROXY_IP, by default every interface of the container
 # (empty: IPv6 and IPv4). B2 never imposes one address.
-CMD ["sh", "-c", "exec jhsingle-native-proxy --ip \"${DEMO_PROXY_IP:-}\" --port 8888 --destport 0 --no-force-alive --last-activity-interval 60 --progressive --ready-check-path / --ready-timeout 300 /opt/b2/start.sh '{port}'"]
+# timeout (coreutils): the instance stops by itself after DEMO_LIFETIME_SECONDS (the demo's
+# time plus two passes of the idle culler, given by the hub), even if the culler is not
+# there; the hub then sees it stopped and removes the container.
+CMD ["sh", "-c", "exec timeout \"${DEMO_LIFETIME_SECONDS:?given by the hub}\" jhsingle-native-proxy --ip \"${DEMO_PROXY_IP:-}\" --port 8888 --destport 0 --no-force-alive --last-activity-interval 60 --progressive --ready-check-path / --ready-timeout 300 /opt/b2/start.sh '{port}'"]
 
 # --- The HTTPS entrance: the entrance page, the hub, and the page's files (/assets/...,
 # the same for every instance, asked from the site's root by the published page).
-FROM docker.io/library/caddy:2 AS caddy
+FROM docker.io/library/caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b AS caddy
 COPY --from=release /release/page /srv/page
 COPY demo/Caddyfile /etc/caddy/Caddyfile
 COPY demo/entrance /srv/entrance
+COPY demo/caddy-start.sh /usr/local/bin/caddy-start
+CMD ["/usr/local/bin/caddy-start"]

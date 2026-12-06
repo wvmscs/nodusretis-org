@@ -1,0 +1,66 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NodusRetis</title>
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; color: #1d2433; background: #fff; }
+  #instance { border: 0; width: 100%; height: 100%; display: block; }
+  #warning { position: fixed; top: 0; left: 0; right: 0; padding: .7rem 1rem; text-align: center;
+             font-weight: 600; background: #f9eeda; color: #5c3b00; }
+  #end { max-width: 36rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
+  #end a { display: inline-block; padding: .7rem 1.4rem; border-radius: .5rem; background: #2f5bd3;
+           color: #fff; text-decoration: none; font-weight: 600; }
+  [hidden] { display: none !important; }
+  @media (prefers-color-scheme: dark) { html, body { color: #e6e9ef; background: #12151c; } }
+</style>
+</head>
+<body data-texts="{{texts}}" data-prefix="{{prefix}}">
+<div id="warning" role="alert" hidden></div>
+<iframe id="instance" src="/hub/spawn" title="NodusRetis"></iframe>
+<main id="end" hidden>
+  <h1 id="end-title"></h1>
+  <p id="end-text"></p>
+  <p><a id="end-install"></a></p>
+</main>
+<script type="module">
+  import { startSession } from "./session.js";
+  const body = document.body;
+  const texts = JSON.parse(body.dataset.texts);
+  const frame = document.getElementById("instance");
+  const warning = document.getElementById("warning");
+  const end = document.getElementById("end");
+  document.getElementById("end-title").textContent = texts.end_title;
+  document.getElementById("end-text").textContent = texts.end_text;
+  const install = document.getElementById("end-install");
+  install.textContent = texts.end_install_label;
+  install.href = texts.end_install_url;
+  let started = false;
+  // When the frame shows the visitor's own instance, ask once for the time left: at each
+  // load of the frame, and once now (the frame may have loaded before this script ran).
+  async function check() {
+    let path = "";
+    try { path = frame.contentWindow.location.pathname; } catch (e) { return; }
+    if (started || !path.startsWith("/user/")) return;
+    const reply = await fetch(body.dataset.prefix.replace(/\/?$/, "/") + "left", { cache: "no-store" });
+    const left = await reply.json();
+    if (left.seconds === null || started) return;
+    started = true;
+    startSession({
+      seconds: left.seconds,
+      warningSeconds: left.warning,
+      setTimer: (fn, ms) => setTimeout(fn, ms),
+      warn: () => { warning.textContent = texts.warning; warning.hidden = false; },
+      end: () => { frame.remove(); warning.hidden = true; end.hidden = false; },
+    });
+  }
+  frame.addEventListener("load", check);
+  check();
+</script>
+</body>
+</html>

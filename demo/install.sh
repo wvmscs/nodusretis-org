@@ -25,8 +25,16 @@ PRODUCT="NodusRetis demo"
 # from a copy of the repository, otherwise from here.
 FILES_URL="${DEMO_FILES_URL:-https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo}"
 
+# The account's own folders: settings and texts (kept), the demo's files (replaced at
+# each update), the command to stop a reported instance.
+CONFIG_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/nodusretis-demo"
+ENV_FILE="${CONFIG_DIR}/demo.env"
+DATA="${XDG_DATA_HOME:-${HOME}/.local/share}/nodusretis-demo"
+BIN="${HOME}/.local/bin"
+
 HOST=""
 CONTACT=""
+LEGAL=""
 NO_START=0
 UNINSTALL=0
 
@@ -40,12 +48,16 @@ Docker in the account if it is not there):
 
   --host NAME        public name of the demo (DEMO_HOST), needed at the first install
   --contact ADDRESS  report address shown to visitors (DEMO_REPORT_CONTACT), same
+  --legal URL        address of the legal notice page, linked from the entrance
+                     (DEMO_LEGAL_NOTICE), same
   --no-start         install, but do not start the demo now
   --uninstall        stop the demo and remove its files (demo.env is kept)
   -h, --help         show this help
 
 Settings: ~/.config/nodusretis-demo/demo.env of the account (kept at each update; new
-settings of a later version are added with their default value).
+settings of a later version are added with their default value). Texts shown to the
+visitors: ~/.config/nodusretis-demo/texts/fr.txt and en.txt (added when missing, then
+kept: yours to change).
 Stop a reported instance: nodusretis-demo-stop-instance <fingerprint>
 EOF
 }
@@ -60,11 +72,12 @@ die() {
 parse_args() {
     while [ $# -gt 0 ]; do
         case "$1" in
-            --host | --contact)
+            --host | --contact | --legal)
                 [ $# -ge 2 ] || die "$1 needs a value"
                 case "$1" in
                     --host) HOST="$2" ;;
                     --contact) CONTACT="$2" ;;
+                    --legal) LEGAL="$2" ;;
                 esac
                 shift 2
                 ;;
@@ -188,6 +201,8 @@ settings() {
     fi
     [ -z "$HOST" ] || set_setting DEMO_HOST "$HOST"
     [ -z "$CONTACT" ] || set_setting DEMO_REPORT_CONTACT "$CONTACT"
+    [ -z "$LEGAL" ] || set_setting DEMO_LEGAL_NOTICE "$LEGAL"
+    set_setting DEMO_TEXTS "${CONFIG_DIR}/texts"
     # Computed for this account, whatever was written.
     set_setting DEMO_ENV_FILE "$ENV_FILE"
     set_setting DOCKER_SOCK "${XDG_RUNTIME_DIR}/docker.sock"
@@ -197,6 +212,22 @@ settings() {
     case "$(setting DEMO_REPORT_CONTACT)" in
         "" | *example.org) die "no report address yet: $0 --contact <address>" ;;
     esac
+    case "$(setting DEMO_LEGAL_NOTICE)" in
+        "" | *example.org*) die "no legal notice page yet: $0 --legal <address>" ;;
+    esac
+}
+
+# The texts shown to the visitors: added when missing, never replaced (the administrator
+# may have changed them). A text added by a later version: the hub names it at its start.
+texts() {
+    local new="$1" lang
+    mkdir -p "${CONFIG_DIR}/texts"
+    for lang in fr en; do
+        if [ ! -f "${CONFIG_DIR}/texts/${lang}.txt" ]; then
+            cp "${new}/texts/${lang}.txt" "${CONFIG_DIR}/texts/${lang}.txt"
+            info "texts: ${CONFIG_DIR}/texts/${lang}.txt (new)"
+        fi
+    done
 }
 
 compose() {
@@ -228,7 +259,8 @@ fetch_files() {
     local dir="$1" here f
     here="$(cd "$(dirname "$0")" && pwd)"
     mkdir -p "$dir"
-    for f in compose.yaml demo.env.example stop-instance.sh; do
+    mkdir -p "${dir}/texts"
+    for f in compose.yaml demo.env.example stop-instance.sh texts/fr.txt texts/en.txt; do
         if [ -f "${here}/${f}" ] && [ -f "${here}/Dockerfile" ]; then
             cp "${here}/${f}" "${dir}/${f}"
         else
@@ -242,6 +274,7 @@ install_demo() {
     rm -rf "$new"
     fetch_files "$new"
     settings "${new}/demo.env.example"
+    texts "$new"
     computer_limits
     rm -rf "${DATA}/current"
     mv "$new" "${DATA}/current"

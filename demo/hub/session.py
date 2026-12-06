@@ -1,0 +1,105 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The visitor's session page: a service of the hub, under /services/session/.
+
+The hub sends each new visitor here (JupyterHub.default_url). The page shows the
+visitor's NodusRetis in a frame (/hub/spawn starts it), warns WARNING_SECONDS before the
+end of the demo's time, then removes the frame and shows the end message. The idle culler
+removes the instance only after that.
+
+The texts come from DEMO_TEXTS_DIR/<language>.txt, read at each request: a change of the
+files needs no restart. The time left comes from the hub's API: the start of the visitor's
+server (`started`) plus DEMO_MAX_AGE_SECONDS.
+"""
+import html
+import json
+import os
+import urllib.parse
+
+from jupyterhub.services.auth import HubOAuthCallbackHandler, HubOAuthenticated
+from jupyterhub.utils import url_path_join
+from tornado.httpclient import AsyncHTTPClient, HTTPRequest
+from tornado.httpserver import HTTPServer
+from tornado.ioloop import IOLoop
+from tornado.web import Application, RequestHandler, authenticated
+
+import demo_lib
+
+PREFIX = os.environ["JUPYTERHUB_SERVICE_PREFIX"]
+API = os.environ["JUPYTERHUB_API_URL"].rstrip("/")
+TOKEN = os.environ["JUPYTERHUB_API_TOKEN"]
+TEXTS_DIR = os.environ["DEMO_TEXTS_DIR"]
+MAX_AGE = int(os.environ["DEMO_MAX_AGE_SECONDS"])
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def texts_for(handler):
+    lang = demo_lib.language(handler.request.headers.get("Accept-Language"))
+    return lang, demo_lib.read_texts(os.path.join(TEXTS_DIR, f"{lang}.txt"))
+
+
+class PageHandler(HubOAuthenticated, RequestHandler):
+    """The page itself, for the visitor of the hub's cookie only."""
+
+    @authenticated
+    def get(self):
+        lang, texts = texts_for(self)
+        with open(os.path.join(HERE, "session.html"), encoding="utf-8") as f:
+            page = f.read()
+        page = page.replace("{{lang}}", lang).replace("{{prefix}}", html.escape(PREFIX))
+        page = page.replace("{{texts}}", html.escape(json.dumps(texts), quote=True))
+        self.set_header("Cache-Control", "no-store")
+        self.write(page)
+
+
+class LeftHandler(HubOAuthenticated, RequestHandler):
+    """Seconds left to the visitor's session; null while the instance is not started."""
+
+    @authenticated
+    async def get(self):
+        name = self.get_current_user()["name"]
+        req = HTTPRequest(
+            f"{API}/users/{urllib.parse.quote(name)}",
+            headers={"Authorization": f"token {TOKEN}"},
+        )
+        user = json.loads((await AsyncHTTPClient().fetch(req)).body)
+        server = user.get("servers", {}).get("", {})
+        started = server.get("started") if server.get("ready") else None
+        left = demo_lib.seconds_left(started, MAX_AGE) if started else None
+        self.set_header("Cache-Control", "no-store")
+        self.write({"seconds": left, "warning": demo_lib.WARNING_SECONDS})
+
+
+class FullHandler(RequestHandler):
+    """The « demo full » texts, for the hub's 429 page: public texts, no account needed."""
+
+    def get(self):
+        _, texts = texts_for(self)
+        self.write({"title": texts["full_title"], "text": texts["full_text"]})
+
+
+class ScriptHandler(RequestHandler):
+    def get(self):
+        self.set_header("Content-Type", "text/javascript; charset=utf-8")
+        with open(os.path.join(HERE, "session.js"), encoding="utf-8") as f:
+            self.write(f.read())
+
+
+def main():
+    app = Application(
+        [
+            (PREFIX, PageHandler),
+            (url_path_join(PREFIX, "left"), LeftHandler),
+            (url_path_join(PREFIX, "full"), FullHandler),
+            (url_path_join(PREFIX, "session.js"), ScriptHandler),
+            (url_path_join(PREFIX, "oauth_callback"), HubOAuthCallbackHandler),
+        ],
+        cookie_secret=os.urandom(32),
+    )
+    url = urllib.parse.urlparse(os.environ["JUPYTERHUB_SERVICE_URL"])
+    HTTPServer(app).listen(url.port, url.hostname or "")
+    IOLoop.current().start()
+
+
+if __name__ == "__main__":
+    main()

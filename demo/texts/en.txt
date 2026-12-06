@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Texts of the NodusRetis demo, in English.
+# One line per text: name = text. Lines that start with # are ignored.
+# Change only the text to the right of the = sign. Effect at the next page opened,
+# without a restart. A missing name: the hub refuses to start and names it.
+
+warning = Your trial ends in 30 seconds.
+end_title = Thank you for trying NodusRetis!
+end_text = Your demo has ended and its data is deleted. To continue, install NodusRetis on your own device or your own server: this is the best way to use it.
+end_install_label = Download NodusRetis
+end_install_url = https://github.com/wvmscs/nodusretis-org/releases/latest
+full_title = The demo is full.
+full_text = All places are taken. Come back in a few minutes.
