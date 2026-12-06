@@ -20,6 +20,9 @@ def env(name, default=None):
 
 # Visitors: a temporary account at the first visit, kept by the hub's cookie.
 c.JupyterHub.authenticator_class = "tmp"
+# Every visitor may use the hub: since JupyterHub 5, an authenticator lets no one in
+# unless it is told so, and tmpauthenticator does not say it.
+c.Authenticator.allow_all = True
 # Where the hub listens: the administrator's choice (DEMO_HUB_BIND_URL, DEMO_HUB_IP);
 # by default every interface of the container, IPv6 first when the network has it
 # (an empty host). B2 never imposes one address.
