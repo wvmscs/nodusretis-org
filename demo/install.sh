@@ -249,7 +249,6 @@ install_demo() {
 
     info "images (ghcr.io)"
     compose pull --quiet
-    docker pull -q "$(instance_image)" >/dev/null
 
     if [ "$NO_START" -eq 1 ]; then
         info "installed, not started: docker compose up -d in ${DATA}/current"

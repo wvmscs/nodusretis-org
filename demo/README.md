@@ -142,7 +142,6 @@ Update:
 
 ```sh
 docker compose --env-file demo.env pull
-docker pull ghcr.io/wvmscs/nodusretis-demo:latest
 docker compose --env-file demo.env up -d
 ```
 

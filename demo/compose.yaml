@@ -5,9 +5,9 @@
 # never one running as root):
 #   docker compose --env-file ~/.config/nodusretis-demo/demo.env up -d
 # (install.sh does it). Every value comes from demo.env. The images are on ghcr.io, made
-# from each published release; DEMO_VERSION picks
-# one (a release's tag), latest by default. The instances themselves are not services here: the hub
-# starts one container per visitor from DEMO_IMAGE, on the network demo-internal.
+# from each published release; DEMO_VERSION picks one (a release's tag), latest by default.
+# `docker compose pull` updates them all, the instances' image too. The hub, not compose,
+# starts one container per visitor from that image, on the network demo-internal.
 name: nodusretis-demo
 
 services:
@@ -86,6 +86,14 @@ services:
     networks: [demo-public]
     depends_on: [hub]
     restart: unless-stopped
+
+  # The image of the instances: the hub starts one container per visitor from it, never
+  # compose (scale 0). It is a service here only so that `docker compose pull` updates it
+  # with the others.
+  instance:
+    image: "${DEMO_IMAGE:-ghcr.io/wvmscs/nodusretis-demo:${DEMO_VERSION:-latest}}"
+    scale: 0
+    network_mode: none
 
 networks:
   # The instances' network, without any route to the Internet: they reach only the Tor
