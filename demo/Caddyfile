@@ -11,7 +11,9 @@
 {$DEMO_HOST} {
 	encode zstd gzip
 	# The entrance page (terms of use, report address) before the hub.
+	# In the browser's language (French or English): caches keep one copy per language.
 	handle / {
+		header Vary Accept-Language
 		root * /srv/entrance
 		templates
 		rewrite * /index.html
