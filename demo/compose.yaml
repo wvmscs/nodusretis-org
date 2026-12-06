@@ -14,6 +14,18 @@ services:
   # The one Tor client of every instance, at the fixed address of B2_TOR_SOCKS.
   tor:
     image: "ghcr.io/wvmscs/nodusretis-demo-tor:${DEMO_VERSION:-latest}"
+    # Where it listens, and who may use it, from demo.env: DEMO_TOR_LISTEN (default: its
+    # own address on the instances' network, DEMO_TOR_IP, port 9050) and
+    # DEMO_INTERNAL_SUBNET. IsolateClientAddr: two instances never share a circuit, so a
+    # relay that blocks one circuit blocks one instance only.
+    command:
+      - tor
+      - -f
+      - /etc/tor/torrc
+      - --SocksPort
+      - "${DEMO_TOR_LISTEN:-${DEMO_TOR_IP:?set DEMO_TOR_IP in demo.env}:9050} IsolateClientAddr IsolateSOCKSAuth"
+      - --SocksPolicy
+      - "accept ${DEMO_INTERNAL_SUBNET:?set DEMO_INTERNAL_SUBNET in demo.env}, reject *"
     read_only: true
     tmpfs:
       - /var/lib/tor:size=64m,mode=1777
