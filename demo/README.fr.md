@@ -151,7 +151,7 @@ sont gardés à chaque mise à jour.
 ### Ce qui change à une mise à jour
 
 À chaque mise à jour, les fichiers et réglages qui changent, où qu'ils soient gardés
-(avec le script : `~/.config/nodusretis-demo/` pour `demo.env` et les textes,
+(avec le script de cette version : `~/.config/nodusretis-demo/` pour `demo.env` et les textes,
 `~/.local/share/nodusretis-demo/current/` pour `compose.yaml`). Le nouveau `compose.yaml`
 est toujours celui de la nouvelle image du hub, dans `/srv/demo/compose.yaml` ; les
 nouveaux textes et `demo.env.example` sont à côté, dans `/srv/demo/`.

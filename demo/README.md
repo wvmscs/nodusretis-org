@@ -142,7 +142,7 @@ are in `~/.config/nodusretis-demo/texts/`: yours to change, kept at each update.
 ### What changes at an update
 
 At each update, the files and settings that change, wherever they are kept (with the
-script: `~/.config/nodusretis-demo/` for `demo.env` and the texts,
+script of this version: `~/.config/nodusretis-demo/` for `demo.env` and the texts,
 `~/.local/share/nodusretis-demo/current/` for `compose.yaml`). The new `compose.yaml` is
 always the one in the new hub image, at `/srv/demo/compose.yaml`; the new texts and
 `demo.env.example` are beside it, in `/srv/demo/`.
