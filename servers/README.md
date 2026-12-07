@@ -67,6 +67,11 @@ Update: `docker compose pull && docker compose up -d`.
 
 ## Settings of compose.yaml (optional `.env`)
 
+`<root>/.env` is a text file in the folder of `compose.yaml`, one line `NAME=value` per
+setting. Docker Compose reads it by itself at each `docker compose` command run in
+`<root>`. Its name starts with a dot: `ls -a` shows it. Without it, the defaults below
+apply; `cat >> .env` or `echo … >> .env` creates it.
+
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `RELAY_PORTS`, `BLOSSOM2_PORTS` | `40001:8080`, `40002:8000` | Where the machine publishes each service (Docker `ports`) |
@@ -110,9 +115,10 @@ For an operator who agreed with NodusRetis to share the state of their servers. 
 sends only the metrics of a closed list: no address, no key, no user. It opens no port.
 You receive a token and an address from NodusRetis.
 
-Next to `compose.yaml`:
+In `<root>`, the folder of `compose.yaml`:
 
 ```sh
+cd <root>
 curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.agent.yaml
 mkdir -p metrics-agent
 curl -fsSL -o metrics-agent/agent.toml https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/agent.example.toml
@@ -122,17 +128,27 @@ NODUS_METRICS_TOKEN=<the token you received>
 END
 ```
 
-In `metrics-agent/agent.toml`: `instance` (the name of the server) and `[send] url` (the
-address you received). Then:
+Result: `<root>/compose.agent.yaml`, `<root>/metrics-agent/agent.toml`, and two more lines
+in `<root>/.env` (created if it did not exist).
+
+In `<root>/metrics-agent/agent.toml`: `instance` (the name of the server) and `[send] url`
+(the address you received). Each `[[target]]` reads one service of `<root>/compose.yaml`
+by its name (`nostr_relay`, `blossom2`): remove the one you do not run. Then, in `<root>`:
 
 ```sh
-docker compose run --rm metrics_agent nodus-metrics-agent show --config /etc/nm/agent.toml
 docker compose up -d
+docker compose run --rm metrics_agent nodus-metrics-agent show --config /etc/nm/agent.toml
 docker compose logs metrics_agent
 ```
 
-Result: `show` prints exactly what leaves the server; the log says `started`, with no `not read` and no `sending failed`.
-With `compose.metrics.yaml` too: `COMPOSE_FILE=compose.yaml:compose.metrics.yaml:compose.agent.yaml`.
+`up -d` starts the relay and Blossom again with their metrics, and starts the agent.
+`/etc/nm/agent.toml` is `<root>/metrics-agent/agent.toml` seen from inside the container.
+
+Result: `show` prints exactly what leaves the server, with `up{…} 1` for each service; the
+log says `started`, with no `not read` and no `sending failed`.
+`compose.agent.yaml` alone is enough: the agent reads the services inside Docker.
+`compose.metrics.yaml` also publishes the metrics on ports of the machine; add it only if
+you read them yourself: `COMPOSE_FILE=compose.yaml:compose.metrics.yaml:compose.agent.yaml`.
 Stop: remove `compose.agent.yaml` from `COMPOSE_FILE`, then `docker compose up -d --remove-orphans`.
 
 | Variable (`.env`) | Default | Meaning |
