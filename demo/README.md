@@ -139,44 +139,28 @@ The demo then opens at https://demo.nodusretis.org/.
 To update the demo, simply run `bash install.sh` again. The texts shown to the visitors
 are in `~/.config/nodusretis-demo/texts/`: yours to change, kept at each update.
 
-### Update an installation made by the script, without the script
+### What changes at an update
 
-The script keeps the settings in `~/.config/nodusretis-demo/demo.env`, the texts in
-`~/.config/nodusretis-demo/texts/`, and the demo's files in
-`~/.local/share/nodusretis-demo/current/`. In the account of the demo:
+At each update, the files and settings that change, wherever they are kept (with the
+script: `~/.config/nodusretis-demo/` for `demo.env` and the texts,
+`~/.local/share/nodusretis-demo/current/` for `compose.yaml`). The new `compose.yaml` is
+always the one in the new hub image, at `/srv/demo/compose.yaml`; the new texts and
+`demo.env.example` are beside it, in `/srv/demo/`.
 
-```sh
-env=~/.config/nodusretis-demo/demo.env
-hub=ghcr.io/wvmscs/nodusretis-demo-hub:latest   # or the DEMO_VERSION of demo.env
-cd ~/.local/share/nodusretis-demo/current
+Images of 7 December 2026 (end of the visit, « demo full » page, start checks, metrics):
 
-# compose.yaml of the new version, from its hub image
-docker pull "$hub"
-docker run --rm "$hub" cat /srv/demo/compose.yaml > compose.yaml
+- `compose.yaml`: replaced.
+- New folder of the texts shown to the visitors, `fr.txt` and `en.txt`: `texts/` beside
+  `compose.yaml`, or elsewhere with `DEMO_TEXTS` in `demo.env` (the script uses
+  `~/.config/nodusretis-demo/texts`).
+- `demo.env`, required: `DEMO_LEGAL_NOTICE` (the address of the legal notice page).
+- `demo.env`, behind NGINX: `DEMO_TRUSTED_PROXIES` (NGINX's address); in NGINX's file,
+  `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
+- `demo.env`, optional: `DEMO_B2_METRICS_LISTEN` and `DEMO_HUB_METRICS_TOKEN` (metrics;
+  empty: none).
 
-# Images and start
-docker compose --env-file "$env" pull
-docker compose --env-file "$env" up -d
-docker compose --env-file "$env" ps
-```
-
-**Result.** `ps` shows the hub `healthy` after about a minute. A setting or a text added
-by the new version: the container concerned stops and names it
-(`docker compose --env-file "$env" logs hub caddy`).
-
-Once, for an installation made before the visitors' texts and the legal notice, before
-`docker compose … pull`:
-
-```sh
-mkdir -p ~/.config/nodusretis-demo/texts
-docker run --rm "$hub" cat /srv/demo/texts/fr.txt > ~/.config/nodusretis-demo/texts/fr.txt
-docker run --rm "$hub" cat /srv/demo/texts/en.txt > ~/.config/nodusretis-demo/texts/en.txt
-echo "DEMO_TEXTS=$HOME/.config/nodusretis-demo/texts" >> "$env"
-echo "DEMO_LEGAL_NOTICE=https://yourdomain.org/legal-notice" >> "$env"
-```
-
-Behind NGINX, also see `DEMO_TRUSTED_PROXIES` and `X-Forwarded-For` in
-[Behind an NGINX proxy](#behind-an-nginx-proxy).
+A missing setting or text: the container concerned stops and names it
+(`docker compose logs hub caddy`).
 
 ### Install it without the script
 
