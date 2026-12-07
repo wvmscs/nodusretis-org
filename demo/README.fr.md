@@ -86,8 +86,8 @@ Ce que la démo ne montre pas :
 Chaque conteneur vérifie ses conditions à son démarrage, et s'arrête avec un message qui
 nomme celle qui manque (`docker compose logs <service>`) :
 
-- le hub : les versions de ses paquets, ses pages, les deux fichiers de textes avec tous
-  les textes, l'image des instances sur le serveur, et `DEMO_MAX_INSTANCES` ×
+- le hub : les versions de ses paquets, ses pages, tous les textes dans chaque fichier
+  de textes (le vôtre ou celui de l'image), l'image des instances sur le serveur, et `DEMO_MAX_INSTANCES` ×
   `DEMO_MEM_LIMIT` dans la mémoire du serveur ;
 - l'entrée (Caddy) : `DEMO_LEGAL_NOTICE` renseigné.
 
@@ -150,28 +150,23 @@ sont gardés à chaque mise à jour.
 
 ### Ce qui change à une mise à jour
 
-À chaque mise à jour, les fichiers et réglages qui changent, où qu'ils soient gardés
-(avec le script de cette version : `~/.config/nodusretis-demo/` pour `demo.env` et les textes,
-`~/.local/share/nodusretis-demo/current/` pour `compose.yaml`). Le nouveau `compose.yaml`
-est toujours celui de la nouvelle image du hub, dans `/srv/demo/compose.yaml` ; les
-nouveaux textes et `demo.env.example` sont à côté, dans `/srv/demo/`.
+À chaque mise à jour, le `compose.yaml` de la démo est remplacé par celui de la nouvelle
+version (dans la nouvelle image du hub, `/srv/demo/compose.yaml`) ; votre `demo.env` et
+vos textes sont gardés. Ce qu'il faut changer en plus, par version :
 
 Images du 7 décembre 2026 (fin de visite, page « démo pleine », contrôles au démarrage,
 métriques) :
 
-- `compose.yaml` : remplacé.
-- Nouveau dossier des textes montrés aux visiteurs, `fr.txt` et `en.txt` : `texts/` à
-  côté de `compose.yaml`, ou ailleurs avec `DEMO_TEXTS` dans `demo.env` (le script prend
-  `~/.config/nodusretis-demo/texts`).
-- `demo.env`, obligatoire : `DEMO_LEGAL_NOTICE` (l'adresse de la page de mentions
-  légales).
-- `demo.env`, derrière NGINX : `DEMO_TRUSTED_PROXIES` (l'adresse de NGINX) ; dans le
-  fichier de NGINX, `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
-- `demo.env`, facultatif : `DEMO_B2_METRICS_LISTEN` et `DEMO_HUB_METRICS_TOKEN`
-  (métriques ; vides : aucune).
-
-Un réglage ou un texte manque : le conteneur concerné s'arrête et le nomme
-(`docker compose logs hub caddy`).
+- `demo.env`, obligatoire : `DEMO_LEGAL_NOTICE`, l'adresse de votre page de mentions
+  légales. Sans elle, l'entrée (caddy) ne démarre pas et le dit.
+- `demo.env` : `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` doit tenir dans la mémoire du
+  serveur ; sinon le hub ne démarre pas et donne les deux valeurs.
+- Derrière NGINX, pour que les journaux gardent l'adresse du visiteur et non celle de
+  NGINX : `DEMO_TRUSTED_PROXIES` (l'adresse de NGINX) dans `demo.env`, et
+  `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` dans le fichier de NGINX.
+- Facultatif : vos propres textes (`fr.txt`, `en.txt`, dans `texts/` à côté de
+  `compose.yaml` ou dans `DEMO_TEXTS` ; sans eux, les textes de l'image), et les métriques
+  (`DEMO_B2_METRICS_LISTEN`, `DEMO_HUB_METRICS_TOKEN` ; vides : aucune).
 
 ### L'installer sans le script
 

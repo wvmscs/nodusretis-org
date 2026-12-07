@@ -82,7 +82,7 @@ What the demo does not show:
 Each container checks its conditions at its start, and stops with a message that names
 the one missing (`docker compose logs <service>`):
 
-- the hub: its package versions, its pages, both texts files with every text, the
+- the hub: its package versions, its pages, every text in each texts file (yours or the image's), the
   instances' image on the server, and `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` within the
   server's memory;
 - the entrance (Caddy): `DEMO_LEGAL_NOTICE` set.
@@ -141,26 +141,22 @@ are in `~/.config/nodusretis-demo/texts/`: yours to change, kept at each update.
 
 ### What changes at an update
 
-At each update, the files and settings that change, wherever they are kept (with the
-script of this version: `~/.config/nodusretis-demo/` for `demo.env` and the texts,
-`~/.local/share/nodusretis-demo/current/` for `compose.yaml`). The new `compose.yaml` is
-always the one in the new hub image, at `/srv/demo/compose.yaml`; the new texts and
-`demo.env.example` are beside it, in `/srv/demo/`.
+At each update, the demo's `compose.yaml` is replaced by the new version's (in the new
+hub image, at `/srv/demo/compose.yaml`); your `demo.env` and your texts are kept. What
+else to change, by version:
 
 Images of 7 December 2026 (end of the visit, « demo full » page, start checks, metrics):
 
-- `compose.yaml`: replaced.
-- New folder of the texts shown to the visitors, `fr.txt` and `en.txt`: `texts/` beside
-  `compose.yaml`, or elsewhere with `DEMO_TEXTS` in `demo.env` (the script uses
-  `~/.config/nodusretis-demo/texts`).
-- `demo.env`, required: `DEMO_LEGAL_NOTICE` (the address of the legal notice page).
-- `demo.env`, behind NGINX: `DEMO_TRUSTED_PROXIES` (NGINX's address); in NGINX's file,
-  `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
-- `demo.env`, optional: `DEMO_B2_METRICS_LISTEN` and `DEMO_HUB_METRICS_TOKEN` (metrics;
-  empty: none).
-
-A missing setting or text: the container concerned stops and names it
-(`docker compose logs hub caddy`).
+- `demo.env`, required: `DEMO_LEGAL_NOTICE`, the address of your legal notice page.
+  Without it, the entrance (caddy) does not start and says so.
+- `demo.env`: `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` must fit in the server's memory;
+  otherwise the hub does not start and gives both values.
+- Behind NGINX, so that the logs keep the visitor's address and not NGINX's:
+  `DEMO_TRUSTED_PROXIES` (NGINX's address) in `demo.env`, and
+  `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` in NGINX's file.
+- Optional: your own texts (`fr.txt`, `en.txt`, in `texts/` beside `compose.yaml` or in
+  `DEMO_TEXTS`; without them, the texts of the image), and the metrics
+  (`DEMO_B2_METRICS_LISTEN`, `DEMO_HUB_METRICS_TOKEN`; empty: none).
 
 ### Install it without the script
 

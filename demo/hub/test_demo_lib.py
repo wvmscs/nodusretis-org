@@ -50,6 +50,20 @@ class StartChecks(unittest.TestCase):
     def test_texts_shipped_are_complete(self):
         demo_lib.check_texts(os.path.join(DEMO, "texts"))
 
+    def test_texts_shipped_when_folder_empty(self):
+        # An update from a version without texts: no folder of the administrator's.
+        with tempfile.TemporaryDirectory() as d:
+            shipped = os.path.join(DEMO, "texts")
+            demo_lib.check_texts(d, shipped)
+            self.assertEqual(demo_lib.texts_file(d, "fr", shipped), os.path.join(shipped, "fr.txt"))
+            write(os.path.join(d, "fr.txt"), "".join(f"{n} = x\n" for n in demo_lib.TEXT_NAMES))
+            self.assertEqual(demo_lib.texts_file(d, "fr", shipped), os.path.join(d, "fr.txt"))
+
+    def test_texts_own_file_incomplete(self):
+        with tempfile.TemporaryDirectory() as d:
+            write(os.path.join(d, "en.txt"), "warning = x\n")
+            self.assertRefused(["en.txt", "end_title"], demo_lib.check_texts, d, os.path.join(DEMO, "texts"))
+
     def test_texts_file_missing(self):
         with tempfile.TemporaryDirectory() as d:
             full = "".join(f"{n} = x\n" for n in demo_lib.TEXT_NAMES)

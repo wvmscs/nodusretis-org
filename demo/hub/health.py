@@ -58,7 +58,7 @@ def main():
     missing = [name for name, word in SERVICES.items() if not running(word)]
     if missing:
         sys.exit(f"hub: not running: {', '.join(missing)}")
-    problem = texts_problem(os.environ.get("DEMO_TEXTS_DIR") or "/srv/jupyterhub/texts")
+    problem = texts_problem(os.environ.get("DEMO_TEXTS_DIR") or "/srv/demo-texts")
     if problem:
         sys.exit(f"hub: {problem}")
 

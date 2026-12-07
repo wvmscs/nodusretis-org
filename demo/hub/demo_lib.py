@@ -59,10 +59,22 @@ def language(accept_language):
     return "fr" if (accept_language or "").strip().lower().startswith("fr") else "en"
 
 
-def check_texts(directory):
-    """Every language has its file, and every file has every text."""
+# The texts shipped in the hub image, used for a language the administrator's folder has
+# no file for.
+SHIPPED_TEXTS = "/srv/jupyterhub/texts"
+
+
+def texts_file(directory, lang, shipped=SHIPPED_TEXTS):
+    """The administrator's file for a language when there is one, else the shipped one."""
+    own = os.path.join(directory, f"{lang}.txt")
+    return own if os.path.isfile(own) else os.path.join(shipped, f"{lang}.txt")
+
+
+def check_texts(directory, shipped=SHIPPED_TEXTS):
+    """Every language has its file (the administrator's or the shipped one), and every
+    file has every text."""
     for lang in LANGUAGES:
-        path = os.path.join(directory, f"{lang}.txt")
+        path = texts_file(directory, lang, shipped)
         if not os.path.isfile(path):
             raise StartRefused(f"the texts file {path} is missing (DEMO_TEXTS_DIR)")
         missing = [n for n in TEXT_NAMES if not read_texts(path).get(n)]

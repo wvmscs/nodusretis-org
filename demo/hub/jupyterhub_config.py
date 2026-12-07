@@ -43,8 +43,9 @@ templates = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates"
 c.JupyterHub.template_paths = [templates]
 demo_lib.check_template([templates], "429.html")
 # The texts shown to the visitor, one file per language, read at each page: the server's
-# folder (compose.yaml mounts it here, read only).
-texts_dir = env("DEMO_TEXTS_DIR", "/srv/jupyterhub/texts")
+# folder (compose.yaml mounts it here, read only); for a language it has no file for, the
+# texts shipped in this image.
+texts_dir = env("DEMO_TEXTS_DIR", "/srv/demo-texts")
 demo_lib.check_texts(texts_dir)
 for package, version in (
     ("jupyterhub", "5.3.0"),

@@ -59,8 +59,9 @@ services:
       - "${DOCKER_SOCK:?set DOCKER_SOCK in demo.env}:/var/run/docker.sock"
       - hub-state:/srv/jupyterhub/state
       # The texts shown to the visitors (fr.txt, en.txt), the administrator's folder,
-      # read at each page: DEMO_TEXTS, by default the folder texts beside this file.
-      - "${DEMO_TEXTS:-./texts}:/srv/jupyterhub/texts:ro"
+      # read at each page: DEMO_TEXTS, by default the folder texts beside this file. A
+      # language without its file there: the texts shipped in the hub image.
+      - "${DEMO_TEXTS:-./texts}:/srv/demo-texts:ro"
       # The list of the instances whose metrics the supervision's agent reads.
       - demo-targets:/run/demo-targets
     working_dir: /srv/jupyterhub/state

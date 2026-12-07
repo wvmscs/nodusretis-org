@@ -35,7 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def texts_for(handler):
     lang = demo_lib.language(handler.request.headers.get("Accept-Language"))
-    return lang, demo_lib.read_texts(os.path.join(TEXTS_DIR, f"{lang}.txt"))
+    return lang, demo_lib.read_texts(demo_lib.texts_file(TEXTS_DIR, lang))
 
 
 class PageHandler(HubOAuthenticated, RequestHandler):
