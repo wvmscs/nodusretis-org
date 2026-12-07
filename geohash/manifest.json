@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-06T05:10:24Z",
+  "generated_at": "2026-12-07T05:10:29Z",
   "lists": [
     {
       "name": "ios",
@@ -17,16 +17,16 @@
       "platform": "android",
       "file": "android.csv",
       "source": "https://raw.githubusercontent.com/permissionlesstech/georelays/main/nostr_relays.csv",
-      "sha256": "26210fb9fe9479c63760bafa3afbe458d1f19f4624ef9cd3b36c3f7a7aa91c13",
-      "changed_at": "2026-12-06T05:10:24Z",
-      "relays": 320,
-      "removed": 23
+      "sha256": "11f7665e9cb303bff64067411013926400ef382a2c42c7971abf8dad73a542e8",
+      "changed_at": "2026-12-07T05:10:29Z",
+      "relays": 323,
+      "removed": 22
     }
   ],
   "check": {
     "through": "tor",
     "rotation_days": 7,
-    "tested": 394,
+    "tested": 402,
     "refused": 24,
     "untested": 0
   }
