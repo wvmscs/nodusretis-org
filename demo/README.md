@@ -155,7 +155,8 @@ Images of 7 December 2026 (end of the visit, « demo full » page, start checks,
   `DEMO_TRUSTED_PROXIES` (NGINX's address) in `demo.env`, and
   `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` in NGINX's file.
 - Optional: your own texts (`fr.txt`, `en.txt`, in `texts/` beside `compose.yaml` or in
-  `DEMO_TEXTS`; without them, the texts of the image), and the metrics
+  `DEMO_TEXTS`; without them, the texts of the image; Docker then creates an empty
+  `texts/` at the first start, which changes nothing), and the metrics
   (`DEMO_B2_METRICS_LISTEN`, `DEMO_HUB_METRICS_TOKEN`; empty: none).
 
 ### Install it without the script

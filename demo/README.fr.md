@@ -165,7 +165,8 @@ métriques) :
   NGINX : `DEMO_TRUSTED_PROXIES` (l'adresse de NGINX) dans `demo.env`, et
   `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` dans le fichier de NGINX.
 - Facultatif : vos propres textes (`fr.txt`, `en.txt`, dans `texts/` à côté de
-  `compose.yaml` ou dans `DEMO_TEXTS` ; sans eux, les textes de l'image), et les métriques
+  `compose.yaml` ou dans `DEMO_TEXTS` ; sans eux, les textes de l'image ; Docker crée
+  alors un dossier `texts/` vide au premier démarrage, sans effet), et les métriques
   (`DEMO_B2_METRICS_LISTEN`, `DEMO_HUB_METRICS_TOKEN` ; vides : aucune).
 
 ### L'installer sans le script
