@@ -117,6 +117,8 @@ Pour un exploitant qui a convenu avec NodusRetis de partager l'état de ses serv
 L'agent n'envoie que les métriques d'une liste fermée : aucune adresse, aucune clé, aucun
 utilisateur. Il n'ouvre aucun port. Vous recevez un jeton et une adresse de NodusRetis.
 
+### Installer
+
 Dans `<racine>`, le dossier de `compose.yaml` :
 
 ```sh
@@ -124,14 +126,25 @@ cd <racine>
 curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.agent.yaml
 mkdir -p metrics-agent
 curl -fsSL -o metrics-agent/agent.toml https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/agent.example.toml
+touch .env && chmod 600 .env
+sed -i '/^COMPOSE_FILE=/d; /^NODUS_METRICS_TOKEN=/d' .env
 cat >> .env <<'END'
 COMPOSE_FILE=compose.yaml:compose.agent.yaml
 NODUS_METRICS_TOKEN=<le jeton reçu>
 END
 ```
 
-Résultat : `<racine>/compose.agent.yaml`, `<racine>/metrics-agent/agent.toml`, et deux
-lignes de plus dans `<racine>/.env` (créé s'il n'existait pas).
+- `chmod 600` : `<racine>/.env` contient maintenant le jeton ; seul le propriétaire du
+  fichier peut le lire.
+- `sed` retire une ligne `COMPOSE_FILE` ou `NODUS_METRICS_TOKEN` déjà présente : chaque
+  réglage n'a qu'une ligne.
+- Si vous utilisez aussi « Métriques » plus haut (ports de la machine), la ligne
+  `COMPOSE_FILE` est `COMPOSE_FILE=compose.yaml:compose.metrics.yaml:compose.agent.yaml`.
+  Sinon : `COMPOSE_FILE=compose.yaml:compose.agent.yaml`. L'agent n'a besoin que de
+  `compose.agent.yaml` : il lit les services à l'intérieur de Docker.
+
+Résultat : `<racine>/compose.agent.yaml`, `<racine>/metrics-agent/agent.toml`, et
+`<racine>/.env` avec ces deux lignes.
 
 Dans `<racine>/metrics-agent/agent.toml` : `instance` (le nom du serveur) et `[send] url`
 (l'adresse reçue). Chaque `[[target]]` lit un service de `<racine>/compose.yaml` par son
@@ -149,16 +162,31 @@ docker compose logs metrics_agent
 
 Résultat : `show` affiche exactement ce qui quitte le serveur, avec `up{…} 1` pour chaque
 service ; le journal dit `started`, sans `not read` ni `sending failed`.
-`compose.agent.yaml` suffit : l'agent lit les services à l'intérieur de Docker.
-`compose.metrics.yaml` publie en plus les métriques sur des ports de la machine ; ajoutez-le
-seulement si vous les lisez vous-même :
-`COMPOSE_FILE=compose.yaml:compose.metrics.yaml:compose.agent.yaml`.
-Arrêt : retirer `compose.agent.yaml` de `COMPOSE_FILE`, puis `docker compose up -d --remove-orphans`.
 
-| Variable (`.env`) | Défaut | Sens |
+### Version
+
+`compose.agent.yaml` désigne l'image de l'agent par une version fixe
+(`METRICS_AGENT_VERSION`, par défaut : la version pour laquelle `agent.example.toml` de ce
+dépôt est écrit). Une mise à jour de ce dépôt change les deux ensemble : reprenez les deux
+fichiers, puis `docker compose pull && docker compose up -d`. Gardez votre
+`<racine>/metrics-agent/agent.toml` ; comparez-le au nouveau `agent.example.toml`.
+
+### Arrêter
+
+```sh
+cd <racine>
+sed -i 's/^COMPOSE_FILE=.*/COMPOSE_FILE=compose.yaml/; /^NODUS_METRICS_TOKEN=/d' .env
+docker compose up -d --remove-orphans
+rm -rf metrics-agent compose.agent.yaml
+```
+
+Avec « Métriques » plus haut, la ligne est `COMPOSE_FILE=compose.yaml:compose.metrics.yaml`.
+Prévenez ensuite NodusRetis : votre jeton est retiré de la supervision.
+
+| Variable (`<racine>/.env`) | Défaut | Sens |
 | --- | --- | --- |
 | `NODUS_METRICS_TOKEN` | aucun (obligatoire) | Le jeton reçu |
-| `METRICS_AGENT_VERSION` | `latest` | Une étiquette d'image |
+| `METRICS_AGENT_VERSION` | la version de `compose.agent.yaml` | Une étiquette d'image de `ghcr.io/wvmscs/nodus-metrics` |
 | `RELAY_METRICS_LISTEN`, `BLOSSOM2_METRICS_LISTEN` | `:9100` | Où les services donnent leurs métriques dans leur conteneur |
 
 ## Remerciements

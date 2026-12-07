@@ -115,6 +115,8 @@ For an operator who agreed with NodusRetis to share the state of their servers. 
 sends only the metrics of a closed list: no address, no key, no user. It opens no port.
 You receive a token and an address from NodusRetis.
 
+### Install
+
 In `<root>`, the folder of `compose.yaml`:
 
 ```sh
@@ -122,14 +124,24 @@ cd <root>
 curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.agent.yaml
 mkdir -p metrics-agent
 curl -fsSL -o metrics-agent/agent.toml https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/agent.example.toml
+touch .env && chmod 600 .env
+sed -i '/^COMPOSE_FILE=/d; /^NODUS_METRICS_TOKEN=/d' .env
 cat >> .env <<'END'
 COMPOSE_FILE=compose.yaml:compose.agent.yaml
 NODUS_METRICS_TOKEN=<the token you received>
 END
 ```
 
-Result: `<root>/compose.agent.yaml`, `<root>/metrics-agent/agent.toml`, and two more lines
-in `<root>/.env` (created if it did not exist).
+- `chmod 600`: `<root>/.env` now holds the token; only the owner of the file may read it.
+- `sed` removes an earlier `COMPOSE_FILE` or `NODUS_METRICS_TOKEN` line, so that each
+  setting has one line only.
+- If you also use « Metrics » above (ports of the machine), the `COMPOSE_FILE` line is
+  `COMPOSE_FILE=compose.yaml:compose.metrics.yaml:compose.agent.yaml`. Without it:
+  `COMPOSE_FILE=compose.yaml:compose.agent.yaml`. The agent needs only
+  `compose.agent.yaml`: it reads the services inside Docker.
+
+Result: `<root>/compose.agent.yaml`, `<root>/metrics-agent/agent.toml`, and `<root>/.env`
+with these two lines.
 
 In `<root>/metrics-agent/agent.toml`: `instance` (the name of the server) and `[send] url`
 (the address you received). Each `[[target]]` reads one service of `<root>/compose.yaml`
@@ -146,15 +158,31 @@ docker compose logs metrics_agent
 
 Result: `show` prints exactly what leaves the server, with `up{…} 1` for each service; the
 log says `started`, with no `not read` and no `sending failed`.
-`compose.agent.yaml` alone is enough: the agent reads the services inside Docker.
-`compose.metrics.yaml` also publishes the metrics on ports of the machine; add it only if
-you read them yourself: `COMPOSE_FILE=compose.yaml:compose.metrics.yaml:compose.agent.yaml`.
-Stop: remove `compose.agent.yaml` from `COMPOSE_FILE`, then `docker compose up -d --remove-orphans`.
 
-| Variable (`.env`) | Default | Meaning |
+### Version
+
+`compose.agent.yaml` names the image of the agent by a fixed version
+(`METRICS_AGENT_VERSION`, default: the version that `agent.example.toml` of this
+repository is written for). An update of this repository changes both together: take the
+two files again, then `docker compose pull && docker compose up -d`. Keep your
+`<root>/metrics-agent/agent.toml`; compare it with the new `agent.example.toml`.
+
+### Stop
+
+```sh
+cd <root>
+sed -i 's/^COMPOSE_FILE=.*/COMPOSE_FILE=compose.yaml/; /^NODUS_METRICS_TOKEN=/d' .env
+docker compose up -d --remove-orphans
+rm -rf metrics-agent compose.agent.yaml
+```
+
+With « Metrics » above, the line is `COMPOSE_FILE=compose.yaml:compose.metrics.yaml`.
+Then tell NodusRetis: they remove your token from the supervision.
+
+| Variable (`<root>/.env`) | Default | Meaning |
 | --- | --- | --- |
 | `NODUS_METRICS_TOKEN` | none (required) | The token you received |
-| `METRICS_AGENT_VERSION` | `latest` | An image tag |
+| `METRICS_AGENT_VERSION` | the version in `compose.agent.yaml` | An image tag of `ghcr.io/wvmscs/nodus-metrics` |
 | `RELAY_METRICS_LISTEN`, `BLOSSOM2_METRICS_LISTEN` | `:9100` | Where the services give their metrics in their container |
 
 ## Credits
