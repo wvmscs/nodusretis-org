@@ -93,7 +93,8 @@ nomme celle qui manque (`docker compose logs <service>`) :
 
 Le hub a un contrôle de santé Docker : `docker compose ps` le montre `unhealthy` quand il
 ne répond pas, ou quand le nettoyeur d'inactivité, le nettoyeur à la demande ou la page
-de session ne tourne pas.
+de session ne tourne pas, ou quand un texte manque. L'entrée (Caddy) aussi : `unhealthy`
+quand `texts/legal.txt` manque ou est vide.
 
 ### Manuel
 
@@ -159,6 +160,7 @@ métriques) :
 - Obligatoire : vos mentions légales, écrites dans `legal.txt` du dossier des textes
   (`texts/` à côté de `compose.yaml`, ou `DEMO_TEXTS`), montrées à `/legal-notice` et
   liées depuis l'accueil. Sans elles, l'entrée (caddy) ne démarre pas et le dit.
+- `DEMO_LEGAL_NOTICE` n'est plus lu : retirez-le de `demo.env`.
 - `demo.env` : `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` doit tenir dans la mémoire du
   serveur ; sinon le hub ne démarre pas et donne les deux valeurs.
 - Derrière NGINX, pour que les journaux gardent l'adresse du visiteur et non celle de

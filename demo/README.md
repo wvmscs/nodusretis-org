@@ -88,7 +88,9 @@ the one missing (`docker compose logs <service>`):
 - the entrance (Caddy): the legal notice, `texts/legal.txt`, written.
 
 The hub has a Docker health check: `docker compose ps` shows it `unhealthy` when it does
-not answer, or when the idle culler, the demand culler or the session page does not run.
+not answer, when the idle culler, the demand culler or the session page does not run, or
+when a text is missing. The entrance (Caddy) also: `unhealthy` when `texts/legal.txt` is
+missing or empty.
 
 ### Manual
 
@@ -149,6 +151,7 @@ Images of 7 December 2026 (end of the visit, « demo full » page, start checks,
 - Required: your legal notice, written in `legal.txt` of the texts folder (`texts/`
   beside `compose.yaml`, or `DEMO_TEXTS`), shown at `/legal-notice` and linked from the
   entrance. Without it, the entrance (caddy) does not start and says so.
+- `DEMO_LEGAL_NOTICE` is no longer read: remove it from `demo.env`.
 - `demo.env`: `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` must fit in the server's memory;
   otherwise the hub does not start and gives both values.
 - Behind NGINX, so that the logs keep the visitor's address and not NGINX's:

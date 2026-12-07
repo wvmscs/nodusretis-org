@@ -31,8 +31,6 @@
 		root * /srv/page
 		file_server
 	}
-	# The hub's own pages (its home page, its API tokens) are not for visitors: back to
-	# the entrance page.
 	# The legal notice, written by the administrator (texts/legal.txt), as plain text.
 	handle /legal-notice {
 		root * /srv/texts
@@ -40,6 +38,8 @@
 		header Content-Type "text/plain; charset=utf-8"
 		file_server
 	}
+	# The hub's own pages (its home page, its API tokens) are not for visitors: back to
+	# the entrance page.
 	handle /hub/home* {
 		redir * / 302
 	}
