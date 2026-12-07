@@ -82,13 +82,15 @@ What the demo does not show:
 Each container checks its conditions at its start, and stops with a message that names
 the one missing (`docker compose logs <service>`):
 
-- the hub: its package versions, its pages, both texts files with every text, the
+- the hub: its package versions, its pages, every text in each texts file (yours or the image's), the
   instances' image on the server, and `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` within the
   server's memory;
-- the entrance (Caddy): `DEMO_LEGAL_NOTICE` set.
+- the entrance (Caddy): the legal notice, `texts/legal.txt`, written.
 
 The hub has a Docker health check: `docker compose ps` shows it `unhealthy` when it does
-not answer, or when the idle culler, the demand culler or the session page does not run.
+not answer, when the idle culler, the demand culler or the session page does not run, or
+when a text is missing. The entrance (Caddy) also: `unhealthy` when `texts/legal.txt` is
+missing or empty.
 
 ### Manual
 
@@ -130,14 +132,35 @@ In the account that will run the demo, type these two lines:
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo/install.sh
-bash install.sh --host demo.nodusretis.org --contact abuse@nodusretis.org \
-  --legal https://nodusretis.org/legal-notice
+bash install.sh --host demo.nodusretis.org --contact abuse@nodusretis.org
 ```
 
 The demo then opens at https://demo.nodusretis.org/.
 
 To update the demo, simply run `bash install.sh` again. The texts shown to the visitors
 are in `~/.config/nodusretis-demo/texts/`: yours to change, kept at each update.
+
+### What changes at an update
+
+At each update, the demo's `compose.yaml` is replaced by the new version's (in the new
+hub image, at `/srv/demo/compose.yaml`); your `demo.env` and your texts are kept. What
+else to change, by version:
+
+Images of 7 December 2026 (end of the visit, « demo full » page, start checks, metrics):
+
+- Required: your legal notice, written in `legal.txt` of the texts folder (`texts/`
+  beside `compose.yaml`, or `DEMO_TEXTS`), shown at `/legal-notice` and linked from the
+  entrance. Without it, the entrance (caddy) does not start and says so.
+- `DEMO_LEGAL_NOTICE` is no longer read: remove it from `demo.env`.
+- `demo.env`: `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` must fit in the server's memory;
+  otherwise the hub does not start and gives both values.
+- Behind NGINX, so that the logs keep the visitor's address and not NGINX's:
+  `DEMO_TRUSTED_PROXIES` (NGINX's address) in `demo.env`, and
+  `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` in NGINX's file.
+- Optional: your own texts (`fr.txt`, `en.txt`, in `texts/` beside `compose.yaml` or in
+  `DEMO_TEXTS`; without them, the texts of the image; Docker then creates an empty
+  `texts/` at the first start, which changes nothing), and the metrics
+  (`DEMO_B2_METRICS_LISTEN`, `DEMO_HUB_METRICS_TOKEN`; empty: none).
 
 ### Install it without the script
 
@@ -171,11 +194,11 @@ docker run --rm "$hub" cat /srv/demo/demo.env.example > demo.env
 mkdir -p texts
 docker run --rm "$hub" cat /srv/demo/texts/fr.txt > texts/fr.txt
 docker run --rm "$hub" cat /srv/demo/texts/en.txt > texts/en.txt
+nano texts/legal.txt   # your legal notice (publisher, host...), shown at /legal-notice
 chmod 600 demo.env
 sed -i -e "s|^DEMO_VERSION=.*|DEMO_VERSION=$v|" \
   -e "s|^DEMO_HOST=.*|DEMO_HOST=demo.yourdomain.org|" \
   -e "s|^DEMO_REPORT_CONTACT=.*|DEMO_REPORT_CONTACT=abuse@yourdomain.org|" \
-  -e "s|^DEMO_LEGAL_NOTICE=.*|DEMO_LEGAL_NOTICE=https://yourdomain.org/legal-notice|" \
   -e "s|^DEMO_ENV_FILE=.*|DEMO_ENV_FILE=$PWD/demo.env|" \
   -e "s|^DOCKER_SOCK=.*|DOCKER_SOCK=/run/user/$(id -u)/docker.sock|" demo.env
 

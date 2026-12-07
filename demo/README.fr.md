@@ -86,14 +86,15 @@ Ce que la démo ne montre pas :
 Chaque conteneur vérifie ses conditions à son démarrage, et s'arrête avec un message qui
 nomme celle qui manque (`docker compose logs <service>`) :
 
-- le hub : les versions de ses paquets, ses pages, les deux fichiers de textes avec tous
-  les textes, l'image des instances sur le serveur, et `DEMO_MAX_INSTANCES` ×
+- le hub : les versions de ses paquets, ses pages, tous les textes dans chaque fichier
+  de textes (le vôtre ou celui de l'image), l'image des instances sur le serveur, et `DEMO_MAX_INSTANCES` ×
   `DEMO_MEM_LIMIT` dans la mémoire du serveur ;
-- l'entrée (Caddy) : `DEMO_LEGAL_NOTICE` renseigné.
+- l'entrée (Caddy) : les mentions légales, `texts/legal.txt`, écrites.
 
 Le hub a un contrôle de santé Docker : `docker compose ps` le montre `unhealthy` quand il
 ne répond pas, ou quand le nettoyeur d'inactivité, le nettoyeur à la demande ou la page
-de session ne tourne pas.
+de session ne tourne pas, ou quand un texte manque. L'entrée (Caddy) aussi : `unhealthy`
+quand `texts/legal.txt` manque ou est vide.
 
 ### Manuel
 
@@ -138,8 +139,7 @@ Dans le compte qui fera tourner la démo, tapez ces deux lignes :
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo/install.sh
-bash install.sh --host demo.nodusretis.org --contact abuse@nodusretis.org \
-  --legal https://nodusretis.org/legal-notice
+bash install.sh --host demo.nodusretis.org --contact abuse@nodusretis.org
 ```
 
 La démo s'ouvre ensuite à l'adresse https://demo.nodusretis.org/.
@@ -147,6 +147,29 @@ La démo s'ouvre ensuite à l'adresse https://demo.nodusretis.org/.
 Pour mettre la démo à jour, relancez simplement `bash install.sh`. Les textes montrés
 aux visiteurs sont dans `~/.config/nodusretis-demo/texts/` : à vous de les changer, ils
 sont gardés à chaque mise à jour.
+
+### Ce qui change à une mise à jour
+
+À chaque mise à jour, le `compose.yaml` de la démo est remplacé par celui de la nouvelle
+version (dans la nouvelle image du hub, `/srv/demo/compose.yaml`) ; votre `demo.env` et
+vos textes sont gardés. Ce qu'il faut changer en plus, par version :
+
+Images du 7 décembre 2026 (fin de visite, page « démo pleine », contrôles au démarrage,
+métriques) :
+
+- Obligatoire : vos mentions légales, écrites dans `legal.txt` du dossier des textes
+  (`texts/` à côté de `compose.yaml`, ou `DEMO_TEXTS`), montrées à `/legal-notice` et
+  liées depuis l'accueil. Sans elles, l'entrée (caddy) ne démarre pas et le dit.
+- `DEMO_LEGAL_NOTICE` n'est plus lu : retirez-le de `demo.env`.
+- `demo.env` : `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` doit tenir dans la mémoire du
+  serveur ; sinon le hub ne démarre pas et donne les deux valeurs.
+- Derrière NGINX, pour que les journaux gardent l'adresse du visiteur et non celle de
+  NGINX : `DEMO_TRUSTED_PROXIES` (l'adresse de NGINX) dans `demo.env`, et
+  `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` dans le fichier de NGINX.
+- Facultatif : vos propres textes (`fr.txt`, `en.txt`, dans `texts/` à côté de
+  `compose.yaml` ou dans `DEMO_TEXTS` ; sans eux, les textes de l'image ; Docker crée
+  alors un dossier `texts/` vide au premier démarrage, sans effet), et les métriques
+  (`DEMO_B2_METRICS_LISTEN`, `DEMO_HUB_METRICS_TOKEN` ; vides : aucune).
 
 ### L'installer sans le script
 
@@ -180,11 +203,11 @@ docker run --rm "$hub" cat /srv/demo/demo.env.example > demo.env
 mkdir -p texts
 docker run --rm "$hub" cat /srv/demo/texts/fr.txt > texts/fr.txt
 docker run --rm "$hub" cat /srv/demo/texts/en.txt > texts/en.txt
+nano texts/legal.txt   # vos mentions légales (éditeur, hébergeur…), montrées à /legal-notice
 chmod 600 demo.env
 sed -i -e "s|^DEMO_VERSION=.*|DEMO_VERSION=$v|" \
   -e "s|^DEMO_HOST=.*|DEMO_HOST=demo.votredomaine.fr|" \
   -e "s|^DEMO_REPORT_CONTACT=.*|DEMO_REPORT_CONTACT=abuse@votredomaine.fr|" \
-  -e "s|^DEMO_LEGAL_NOTICE=.*|DEMO_LEGAL_NOTICE=https://votredomaine.fr/mentions-legales|" \
   -e "s|^DEMO_ENV_FILE=.*|DEMO_ENV_FILE=$PWD/demo.env|" \
   -e "s|^DOCKER_SOCK=.*|DOCKER_SOCK=/run/user/$(id -u)/docker.sock|" demo.env
 
