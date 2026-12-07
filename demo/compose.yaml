@@ -5,9 +5,9 @@
 # never one running as root):
 #   docker compose --env-file ~/.config/nodusretis-demo/demo.env up -d
 # (install.sh does it). Every value comes from demo.env. The images are on ghcr.io, made
-# from each published release; DEMO_VERSION picks
-# one (a release's tag), latest by default. The instances themselves are not services here: the hub
-# starts one container per visitor from DEMO_IMAGE, on the network demo-internal.
+# from each published release; DEMO_VERSION picks one (a release's tag), latest by default.
+# `docker compose pull` updates them all, the instances' image too. The hub, not compose,
+# starts one container per visitor from that image, on the network demo-internal.
 name: nodusretis-demo
 
 services:
@@ -58,6 +58,11 @@ services:
     volumes:
       - "${DOCKER_SOCK:?set DOCKER_SOCK in demo.env}:/var/run/docker.sock"
       - hub-state:/srv/jupyterhub/state
+      # The texts shown to the visitors (fr.txt, en.txt), the administrator's folder,
+      # read at each page: DEMO_TEXTS, by default the folder texts beside this file.
+      - "${DEMO_TEXTS:-./texts}:/srv/jupyterhub/texts:ro"
+      # The list of the instances whose metrics the supervision's agent reads.
+      - demo-targets:/run/demo-targets
     working_dir: /srv/jupyterhub/state
     security_opt: [no-new-privileges:true]
     networks: [demo-public, demo-internal]
@@ -74,6 +79,11 @@ services:
       DEMO_HOST: "${DEMO_SCHEME:-https}://${DEMO_HOST:?set DEMO_HOST in demo.env}"
       DEMO_REPORT_CONTACT: "${DEMO_REPORT_CONTACT:?set DEMO_REPORT_CONTACT in demo.env}"
       DEMO_MAX_AGE_SECONDS: "${DEMO_MAX_AGE_SECONDS:-300}"
+      # The address of the legal notice page, linked from the entrance: Caddy does not
+      # start without it (caddy-start.sh).
+      DEMO_LEGAL_NOTICE: "${DEMO_LEGAL_NOTICE:-}"
+      # The proxy in front of the demo, if any: its address ranges, separated by spaces.
+      DEMO_TRUSTED_PROXIES: "${DEMO_TRUSTED_PROXIES:-}"
     ports:
       - "${DEMO_HTTP_PORT:-80}:80"
       - "${DEMO_HTTPS_PORT:-443}:443"
@@ -86,6 +96,14 @@ services:
     networks: [demo-public]
     depends_on: [hub]
     restart: unless-stopped
+
+  # The image of the instances: the hub starts one container per visitor from it, never
+  # compose (scale 0). It is a service here only so that `docker compose pull` updates it
+  # with the others.
+  instance:
+    image: "${DEMO_IMAGE:-ghcr.io/wvmscs/nodusretis-demo:${DEMO_VERSION:-latest}}"
+    scale: 0
+    network_mode: none
 
 networks:
   # The instances' network, without any route to the Internet: they reach only the Tor
@@ -101,5 +119,6 @@ networks:
 
 volumes:
   hub-state:
+  demo-targets:
   caddy-data:
   caddy-config:

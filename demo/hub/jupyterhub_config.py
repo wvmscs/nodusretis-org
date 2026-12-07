@@ -4,9 +4,19 @@
 
 Every value comes from the environment (the server's demo.env, see
 demo/demo.env.example): limits, delays, relays, names. Nothing is written here.
+
+At its start, the hub checks the demo's conditions (demo_lib.py): its packages, its pages,
+the texts files, the instances' image, the server's memory. When one is missing, it stops
+with a message that names it (docker compose logs hub).
 """
+import importlib.metadata
 import os
 import sys
+
+import docker
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import demo_lib  # noqa: E402 (beside this file)
 
 c = get_config()  # noqa: F821 (given by JupyterHub)
 
@@ -29,7 +39,20 @@ c.Authenticator.allow_all = True
 c.JupyterHub.bind_url = env("DEMO_HUB_BIND_URL", "http://:8000")
 c.JupyterHub.hub_ip = env("DEMO_HUB_IP", "")
 c.JupyterHub.hub_connect_ip = env("DEMO_HUB_NAME", "hub")
-c.JupyterHub.template_paths = ["/srv/jupyterhub/templates"]
+templates = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
+c.JupyterHub.template_paths = [templates]
+demo_lib.check_template([templates], "429.html")
+# The texts shown to the visitor, one file per language, read at each page: the server's
+# folder (compose.yaml mounts it here, read only).
+texts_dir = env("DEMO_TEXTS_DIR", "/srv/jupyterhub/texts")
+demo_lib.check_texts(texts_dir)
+for package, version in (
+    ("jupyterhub", "5.3.0"),
+    ("dockerspawner", "14.0.0"),
+    ("jupyterhub-tmpauthenticator", "1.0.0"),
+    ("jupyterhub-idle-culler", "2.0.0"),
+):
+    demo_lib.check_package(package, version, importlib.metadata.version)
 c.JupyterHub.cookie_max_age_days = float(env("DEMO_COOKIE_DAYS", "1"))
 
 # The total limit, and how many instances may start at the same time.
@@ -43,6 +66,14 @@ c.JupyterHub.spawner_class = "docker"
 c.DockerSpawner.image = os.environ.get("DEMO_IMAGE") or (
     f"ghcr.io/wvmscs/nodusretis-demo:{env('DEMO_VERSION', 'latest')}"
 )
+# The account's rootless Docker, as DockerSpawner reaches it: the image is there, and all
+# the places fit in the server's memory.
+docker_api = docker.APIClient()
+demo_lib.check_image(docker_api, c.DockerSpawner.image)
+demo_lib.check_memory(
+    docker_api, int(env("DEMO_MAX_INSTANCES")), env("DEMO_MEM_LIMIT", "256M")
+)
+docker_api.close()
 c.DockerSpawner.network_name = env("DEMO_NETWORK", "demo-internal")
 c.DockerSpawner.use_internal_ip = True
 c.DockerSpawner.remove = True
@@ -83,6 +114,41 @@ c.DockerSpawner.environment = {k: os.environ[k] for k in passed if k in os.envir
 # The demo's one Tor client (compose.yaml), unless demo.env names another proxy.
 c.DockerSpawner.environment.setdefault("B2_TOR_SOCKS", f"{env('DEMO_TOR_IP')}:9050")
 
+# The demo's time. The visitor's session page warns DEMO_MAX_AGE_SECONDS - 30 s after the
+# start, and ends the session at DEMO_MAX_AGE_SECONDS. Only then the idle culler removes
+# the instance: at its first pass after that time (max_age + one pass). The instance also
+# stops by itself one more pass later, if the culler is not there (start.sh).
+max_age = int(env("DEMO_MAX_AGE_SECONDS", "300"))
+cull_every = int(env("DEMO_CULL_EVERY_SECONDS", "30"))
+c.DockerSpawner.environment["DEMO_LIFETIME_SECONDS"] = str(max_age + 2 * cull_every)
+
+# Each visitor first comes to the session page (a service, below), which shows the
+# instance and the end of the demo.
+c.JupyterHub.default_url = "/services/session/"
+
+# The metrics of each instance's node (b2 metrics), for the supervision's agent: where the
+# node serves them (DEMO_B2_METRICS_LISTEN, empty = not served), and the list of the
+# instances in Prometheus's file_sd format (DEMO_METRICS_TARGETS). Each instance is
+# labelled with a random session, never with the visitor's name in the hub.
+metrics_listen = os.environ.get("DEMO_B2_METRICS_LISTEN", "")
+metrics_targets = env("DEMO_METRICS_TARGETS", "/run/demo-targets/instances.json")
+instance_targets = {}
+if metrics_listen:
+    c.DockerSpawner.environment["B2_METRICS_LISTEN"] = metrics_listen
+    metrics_port = metrics_listen.rsplit(":", 1)[-1]
+    demo_lib.write_targets(metrics_targets, instance_targets)
+
+    def add_target(spawner):
+        instance_targets[f"{spawner.object_name}:{metrics_port}"] = demo_lib.session_label()
+        demo_lib.write_targets(metrics_targets, instance_targets)
+
+    def remove_target(spawner):
+        instance_targets.pop(f"{spawner.object_name}:{metrics_port}", None)
+        demo_lib.write_targets(metrics_targets, instance_targets)
+
+    c.Spawner.pre_spawn_hook = add_target
+    c.Spawner.post_stop_hook = remove_target
+
 # Lifetime: removed DEMO_MAX_AGE_SECONDS after it started, used or not (the demo's time
 # limit, 5 minutes by default), or earlier after DEMO_IDLE_SECONDS without use; shorter
 # when the demo fills up (demand_culler.py).
@@ -95,6 +161,10 @@ roles_scopes = [
 ]
 c.JupyterHub.load_roles = [
     {"name": "culler", "scopes": roles_scopes, "services": ["idle-culler", "demand-culler"]},
+    # The session page reads the start of the visitor's server.
+    {"name": "session", "scopes": ["read:users:name", "read:servers"], "services": ["session"]},
+    # Every visitor may open the session page (with JupyterHub's OAuth).
+    {"name": "user", "scopes": ["self", "access:services!service=session"]},
 ]
 c.JupyterHub.services = [
     {
@@ -104,9 +174,9 @@ c.JupyterHub.services = [
             "-m",
             "jupyterhub_idle_culler",
             f"--timeout={env('DEMO_IDLE_SECONDS', '7200')}",
-            f"--max-age={env('DEMO_MAX_AGE_SECONDS', '300')}",
-            f"--cull-every={env('DEMO_CULL_EVERY_SECONDS', '30')}",
-            "--cull-users",
+            f"--max-age={max_age + cull_every}",
+            f"--cull-every={cull_every}",
+            "--cull-users=True",
         ],
     },
     {
@@ -118,4 +188,28 @@ c.JupyterHub.services = [
             "DEMO_BUSY_IDLE_SECONDS": env("DEMO_BUSY_IDLE_SECONDS", "1200"),
         },
     },
+    {
+        "name": "session",
+        # Where the session page listens, behind the hub's proxy: the administrator's
+        # choice (DEMO_SESSION_URL), by default the hub's own name on the demo's networks.
+        "url": env("DEMO_SESSION_URL", "http://hub:10101"),
+        # Part of the demo: no OAuth confirmation page for the visitor (JupyterHub 5.3.0,
+        # services/service.py line 252, apihandlers/auth.py line 206).
+        "oauth_no_confirm": True,
+        "command": [sys.executable, os.path.join(os.path.dirname(templates), "session.py")],
+        "environment": {
+            "DEMO_TEXTS_DIR": texts_dir,
+            "DEMO_MAX_AGE_SECONDS": str(max_age),
+        },
+    },
 ]
+
+# The hub's own metrics (/hub/metrics), read by the supervision's agent with this token
+# only: it may read the metrics and nothing else.
+if os.environ.get("DEMO_HUB_METRICS_TOKEN"):
+    c.JupyterHub.services.append(
+        {"name": "metrics", "api_token": os.environ["DEMO_HUB_METRICS_TOKEN"]}
+    )
+    c.JupyterHub.load_roles.append(
+        {"name": "metrics", "scopes": ["read:metrics"], "services": ["metrics"]}
+    )

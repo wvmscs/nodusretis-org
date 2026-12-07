@@ -37,7 +37,11 @@ Ce que la démo ne montre pas :
   signaler un message.
 - **Un accueil** donne à chaque visiteur sa propre instance NodusRetis, contrôle le nombre
   de visiteurs simultanés afin de garantir une bonne expérience, puis arrête et efface
-  l'instance après quelques minutes.
+  l'instance après quelques minutes. Quand toutes les places sont prises, un nouveau
+  visiteur voit une page « démo pleine ».
+- **La fin de la visite** : 30 secondes avant la fin, la page prévient le visiteur. À la
+  fin, elle le remercie et l'invite à installer NodusRetis sur son propre appareil ou
+  serveur. Ensuite seulement, l'instance est effacée.
 - **Le NodusRetis de chaque visiteur** est celui de la version publiée. Certains réglages
   sont toutefois restreints.
 
@@ -45,25 +49,51 @@ Ce que la démo ne montre pas :
 
 ### Entrées
 
-- Les navigateurs des visiteurs, à travers le frontal HTTPS (Caddy). Le frontal ne garde
-  aucune adresse de visiteur dans son journal.
+- Les navigateurs des visiteurs, à travers le frontal HTTPS (Caddy). Le frontal journalise
+  chaque requête avec l'adresse du visiteur (derrière un proxy : `DEMO_TRUSTED_PROXIES`) ;
+  Caddy écrit les valeurs des cookies et des autorisations `REDACTED`.
 - L'instance de chaque visiteur est un nœud B2 de la version publiée : elle lit les
   relais et les listes d'un nœud B2, seulement à travers le conteneur Tor de la démo.
-- Les réglages de `demo.env`.
+- Les réglages de `demo.env`, et les textes montrés aux visiteurs (`texts/fr.txt`,
+  `texts/en.txt` : une ligne par texte, `nom = texte`), lus à chaque page.
 
 ### Données gardées et mises à jour
 
 - Le nœud d'un visiteur (identité, messages, fichiers) : dans le système de fichiers en
-  mémoire de l'instance (`DEMO_DATA_SIZE`, 64 Mo), jusqu'à son retrait,
-  `DEMO_MAX_AGE_SECONDS` (5 minutes) au plus.
+  mémoire de l'instance (`DEMO_DATA_SIZE`, 64 Mo), jusqu'à son retrait : au plus
+  2 × `DEMO_CULL_EVERY_SECONDS` (1 minute) après `DEMO_MAX_AGE_SECONDS` (5 minutes).
+- Les journaux (avec les adresses des visiteurs) : journaux Docker des conteneurs, sans
+  limite fixée par la démo ; leur rotation est la vôtre (options de journal de Docker,
+  logrotate).
+- La liste des instances pour les métriques : volume `demo-targets`, réécrite à chaque
+  démarrage et arrêt d'instance.
 - L'état du hub (instances en cours) : volume `hub-state`, à chaque démarrage et retrait.
 - Le certificat HTTPS : volumes `caddy-data` et `caddy-config`, renouvelé par Caddy.
 - L'état de Tor : en mémoire, jusqu'au redémarrage du conteneur.
 
 ### Métriques
 
-Aucune en place pour l'instant. Les journaux des conteneurs (`docker compose logs`)
-montrent les démarrages et retraits d'instances.
+- Celles du hub : `/hub/metrics` (JupyterHub), lisibles seulement avec le jeton
+  `DEMO_HUB_METRICS_TOKEN`.
+- Le nœud de chaque instance : les métriques de `b2` sur `DEMO_B2_METRICS_LISTEN` (arrêtées
+  si vide). Le hub liste les instances en cours dans `/run/demo-targets/instances.json`
+  (format file_sd de Prometheus, étiquette `session` : aléatoire, jamais le nom du
+  visiteur).
+- L'agent de supervision lit les deux et les envoie à la supervision de NodusRetis.
+
+### Contrôles au démarrage et santé
+
+Chaque conteneur vérifie ses conditions à son démarrage, et s'arrête avec un message qui
+nomme celle qui manque (`docker compose logs <service>`) :
+
+- le hub : les versions de ses paquets, ses pages, les deux fichiers de textes avec tous
+  les textes, l'image des instances sur le serveur, et `DEMO_MAX_INSTANCES` ×
+  `DEMO_MEM_LIMIT` dans la mémoire du serveur ;
+- l'entrée (Caddy) : `DEMO_LEGAL_NOTICE` renseigné.
+
+Le hub a un contrôle de santé Docker : `docker compose ps` le montre `unhealthy` quand il
+ne répond pas, ou quand le nettoyeur d'inactivité, le nettoyeur à la demande ou la page
+de session ne tourne pas.
 
 ### Manuel
 
@@ -72,9 +102,13 @@ Ce README et les commentaires de [`demo.env.example`](demo.env.example).
 ### Gestion des données
 
 - Rétention : rien de ce que fait un visiteur ne survit à son instance. Une instance est
-  retirée après `DEMO_MAX_AGE_SECONDS`, ou plus tôt si elle est inactive
-  (`DEMO_IDLE_SECONDS`, plus court quand la démo est pleine à `DEMO_BUSY_PERCENT`) ; la
-  vérification passe toutes les `DEMO_CULL_EVERY_SECONDS`.
+  retirée après `DEMO_MAX_AGE_SECONDS` et le message de fin, ou plus tôt si elle est
+  inactive (`DEMO_IDLE_SECONDS`, plus court quand la démo est pleine à
+  `DEMO_BUSY_PERCENT`) ; la vérification passe toutes les `DEMO_CULL_EVERY_SECONDS`. Si
+  le nettoyeur ne tourne pas, une instance s'arrête d'elle-même un passage plus tard.
+  Aucune instance n'est arrêtée seulement pour faire de la place à un nouveau visiteur.
+- Les journaux gardent les adresses des visiteurs sans limite fixée par la démo : leur
+  rotation est la vôtre.
 - Purge : `docker compose --env-file demo.env down` arrête tout ; retirer les volumes
   oublie l'état du hub et le certificat.
 - Formats : ceux du nœud B2 ; base SQLite de JupyterHub ; fichiers de Caddy.
@@ -84,7 +118,8 @@ Ce README et les commentaires de [`demo.env.example`](demo.env.example).
 Tirées des réglages, pas encore mesurées :
 
 - Mémoire : jusqu'à `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` (50 × 256 Mo, environ 13 Go),
-  plus le hub, Tor et Caddy. Baisser `DEMO_MAX_INSTANCES` sur un petit serveur.
+  plus le hub, Tor et Caddy. Le hub ne démarre pas si c'est plus que la mémoire du
+  serveur : baisser `DEMO_MAX_INSTANCES` sur un petit serveur.
 - Processeur : jusqu'à `DEMO_MAX_INSTANCES` × `DEMO_CPU_LIMIT` (50 × 0,5 = 25 processeurs)
   si toutes les instances travaillent ; en général bien moins.
 - Disque : les images et quelques Mo de volumes. Les données des visiteurs restent en
@@ -103,34 +138,53 @@ Dans le compte qui fera tourner la démo, tapez ces deux lignes :
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo/install.sh
-bash install.sh --host demo.nodusretis.org --contact abuse@nodusretis.org
+bash install.sh --host demo.nodusretis.org --contact abuse@nodusretis.org \
+  --legal https://nodusretis.org/legal-notice
 ```
 
 La démo s'ouvre ensuite à l'adresse https://demo.nodusretis.org/.
 
-Pour mettre la démo à jour, relancez simplement la deuxième ligne.
+Pour mettre la démo à jour, relancez simplement `bash install.sh`. Les textes montrés
+aux visiteurs sont dans `~/.config/nodusretis-demo/texts/` : à vous de les changer, ils
+sont gardés à chaque mise à jour.
 
 ### L'installer sans le script
 
 Dans le compte qui fera tourner la démo :
 
 ```bash
-# Docker et son greffon compose
-curl -fsSL https://get.docker.com/rootless | sh
+# Docker 29.10.1, sans root, et son greffon compose 5.8.1 : versions figées, chaque
+# fichier vérifié avec son SHA-256 publié.
+a="$(uname -m)"
+d="https://download.docker.com/linux/static/stable/$a"
+c="https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-$a"
+tmp="$(mktemp -d)"
+for f in "$d/docker-29.10.1.tgz" "$d/docker-rootless-extras-29.10.1.tgz" "$c"; do
+  (cd "$tmp" && curl -fsSLO "$f" && curl -fsSL "$f.sha256" | sha256sum -c)
+done
+mkdir -p ~/bin ~/.docker/cli-plugins
+tar -xzf "$tmp/docker-29.10.1.tgz" -C ~/bin --strip-components=1
+tar -xzf "$tmp/docker-rootless-extras-29.10.1.tgz" -C ~/bin --strip-components=1
+install -m 0755 "$tmp/docker-compose-linux-$a" ~/.docker/cli-plugins/docker-compose
+export PATH="$HOME/bin:$PATH"
+dockerd-rootless-setuptool.sh install
+export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
 
-export PATH="$HOME/bin:$PATH" DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
-mkdir -p ~/.docker/cli-plugins
-curl -fsSL -o ~/.docker/cli-plugins/docker-compose \
-  "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)"
-chmod +x ~/.docker/cli-plugins/docker-compose
-
-
-# Fichiers et réglages de la démo
-base=https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo
-curl -fsSLO "$base/compose.yaml"
-curl -fsSL -o demo.env "$base/demo.env.example"
-sed -i -e "s|^DEMO_HOST=.*|DEMO_HOST=demo.votredomaine.fr|" \
+# Fichiers et réglages de la démo, pris dans l'image du hub de la version installée :
+# les fichiers et les images vont toujours ensemble. latest, ou l'étiquette d'une release.
+v=latest
+hub="ghcr.io/wvmscs/nodusretis-demo-hub:$v"
+docker pull "$hub"
+docker run --rm "$hub" cat /srv/demo/compose.yaml > compose.yaml
+docker run --rm "$hub" cat /srv/demo/demo.env.example > demo.env
+mkdir -p texts
+docker run --rm "$hub" cat /srv/demo/texts/fr.txt > texts/fr.txt
+docker run --rm "$hub" cat /srv/demo/texts/en.txt > texts/en.txt
+chmod 600 demo.env
+sed -i -e "s|^DEMO_VERSION=.*|DEMO_VERSION=$v|" \
+  -e "s|^DEMO_HOST=.*|DEMO_HOST=demo.votredomaine.fr|" \
   -e "s|^DEMO_REPORT_CONTACT=.*|DEMO_REPORT_CONTACT=abuse@votredomaine.fr|" \
+  -e "s|^DEMO_LEGAL_NOTICE=.*|DEMO_LEGAL_NOTICE=https://votredomaine.fr/mentions-legales|" \
   -e "s|^DEMO_ENV_FILE=.*|DEMO_ENV_FILE=$PWD/demo.env|" \
   -e "s|^DOCKER_SOCK=.*|DOCKER_SOCK=/run/user/$(id -u)/docker.sock|" demo.env
 
@@ -141,13 +195,29 @@ docker compose --env-file demo.env up -d
 sudo loginctl enable-linger "$USER"
 ```
 
-Mise à jour :
+Les textes montrés aux visiteurs sont dans `texts/fr.txt` et `texts/en.txt` : changez-les
+à votre guise, sans redémarrage. Un texte retiré pendant que la démo tourne :
+`docker compose ps` montre le hub `unhealthy`, et `docker inspect` donne la raison.
+
+Mise à jour, avec la version dans `DEMO_VERSION` (`latest`, ou l'étiquette de la nouvelle
+release) :
 
 ```sh
+v=latest
+sed -i -e "s|^DEMO_VERSION=.*|DEMO_VERSION=$v|" demo.env
+hub="ghcr.io/wvmscs/nodusretis-demo-hub:$v"
+docker pull "$hub"
+docker run --rm "$hub" cat /srv/demo/compose.yaml > compose.yaml
 docker compose --env-file demo.env pull
-docker pull ghcr.io/wvmscs/nodusretis-demo:latest
 docker compose --env-file demo.env up -d
 ```
+
+`compose.yaml` vient de l'image du hub que `docker compose pull` utilise ensuite : les
+fichiers et les images sont de la même version. Votre `demo.env` et vos textes sont
+gardés. Un réglage ou un texte ajouté par la nouvelle version : le conteneur concerné ne
+démarre pas et le nomme (`docker compose --env-file demo.env logs hub caddy`) ;
+ajoutez-le, depuis `docker run --rm "$hub" cat /srv/demo/demo.env.example` ou
+`/srv/demo/texts/`.
 
 ### Derrière un proxy NGINX
 
@@ -156,16 +226,19 @@ démo. NGINX termine HTTPS avec son propre certificat et passe les requêtes à 
 HTTP. La démo n'a alors pas de certificat à elle.
 
 Dans les exemples ci-dessous, le nom est `demo.votredomaine.fr`, il est dirigé vers
-l'ordinateur de NGINX, et l'ordinateur de la démo a l'adresse `192.0.2.10`.
+l'ordinateur de NGINX, qui a l'adresse `192.0.2.20`, et l'ordinateur de la démo a
+l'adresse `192.0.2.10`.
 
 **1. Sur l'ordinateur de la démo**, dans le compte de la démo, dans le dossier de
 `demo.env` :
 
 ```sh
-sed -i -e "/^DEMO_SCHEME=/d" \
+sed -i -e "/^DEMO_SCHEME=/d" -e "/^DEMO_TRUSTED_PROXIES=/d" \
   -e "s|^DEMO_HTTP_PORT=.*|DEMO_HTTP_PORT=8080|" \
   -e "s|^DEMO_HTTPS_PORT=.*|DEMO_HTTPS_PORT=8443|" demo.env
 echo "DEMO_SCHEME=http" >> demo.env
+# L'adresse de l'ordinateur de NGINX : la démo journalise alors l'adresse du visiteur, pas celle de NGINX.
+echo "DEMO_TRUSTED_PROXIES=192.0.2.20" >> demo.env
 docker compose --env-file demo.env up -d
 ```
 
@@ -204,7 +277,8 @@ Le fichier [`nginx/nodusretis-demo.conf`](nginx/nodusretis-demo.conf), commenté
   une connexion gardée ouverte ;
 - jusqu'à 10 Mo par requête : les fichiers qu'envoie un visiteur (`DEMO_MAX_UPLOAD_MB`,
   8 Mo par défaut) ;
-- pas de journal des accès : la démo ne garde aucune adresse de visiteur.
+- l'adresse du visiteur passée dans `X-Forwarded-For`, journalisée par la démo ; pas de
+  journal des accès dans NGINX lui-même.
 
 **Résultat.** `nginx -t` affiche `test is successful`. `curl -I http://demo.votredomaine.fr/`
 répond `301` vers `https://`. https://demo.votredomaine.fr/ ouvre la page d'entrée de la

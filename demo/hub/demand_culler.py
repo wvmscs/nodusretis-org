@@ -4,9 +4,10 @@
 
 The idle culler removes an instance after a fixed time without use. When the demo fills
 up, this service shortens that time: at DEMO_BUSY_PERCENT of DEMO_MAX_INSTANCES, it stops
-the instances idle for DEMO_BUSY_IDLE_SECONDS; when every place is taken, it also stops
-the one idle for the longest, so that the next visitor finds a place. It uses only the
-hub's REST API, with the token the hub gives its services.
+the instances idle for DEMO_BUSY_IDLE_SECONDS. It never stops an instance only to make room:
+every visitor keeps the demo's time, with its warning and its end message, and a new visitor
+sees the « demo full » page instead. It uses only the hub's REST API, with the token the hub
+gives its services.
 """
 import datetime
 import json
@@ -45,10 +46,7 @@ def to_stop(servers, now):
     if len(servers) < BUSY:
         return []
     idle = sorted(((idle_seconds(s, now), n) for n, s in servers), reverse=True)
-    names = [n for secs, n in idle if secs >= BUSY_IDLE]
-    if len(servers) >= LIMIT and not names and idle:
-        names = [idle[0][1]]
-    return names
+    return [n for secs, n in idle if secs >= BUSY_IDLE]
 
 
 def once():

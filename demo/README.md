@@ -37,7 +37,11 @@ What the demo does not show:
   message.
 - **A reception** gives each visitor their own NodusRetis instance, limits the number of
   visitors at the same time so that each one has a good experience, then stops and deletes
-  the instance after a few minutes.
+  the instance after a few minutes. When every place is taken, a new visitor sees a
+  « demo full » page.
+- **The end of the visit**: 30 seconds before the end, the page warns the visitor. At the
+  end, it thanks them and invites them to install NodusRetis on their own device or
+  server. Only then is the instance deleted.
 - **Each visitor's NodusRetis** is the one of the published release. Some settings are
   restricted, however.
 
@@ -45,25 +49,46 @@ What the demo does not show:
 
 ### Inputs
 
-- The visitors' browsers, through the HTTPS front (Caddy). The front keeps no visitor
-  address in its log.
+- The visitors' browsers, through the HTTPS front (Caddy). The front logs each request
+  with the visitor's address (behind a proxy: `DEMO_TRUSTED_PROXIES`); Caddy writes the
+  values of cookies and authorisations as `REDACTED`.
 - Each visitor's instance is a B2 node of the published release: it reads the relays and
   lists of a B2 node, through the demo's Tor container only.
-- The settings of `demo.env`.
+- The settings of `demo.env`, and the texts shown to the visitors (`texts/fr.txt`,
+  `texts/en.txt`: one line per text, `name = text`), read at each page.
 
 ### Data kept and updates
 
 | Data | Where | Kept |
 | --- | --- | --- |
-| A visitor's node (identity, messages, files) | The instance's memory file system (`DEMO_DATA_SIZE`, 64 MB) | Until the instance is removed: `DEMO_MAX_AGE_SECONDS` (5 minutes) at most. |
+| A visitor's node (identity, messages, files) | The instance's memory file system (`DEMO_DATA_SIZE`, 64 MB) | Until the instance is removed: at most 2 × `DEMO_CULL_EVERY_SECONDS` (1 minute) after `DEMO_MAX_AGE_SECONDS` (5 minutes). |
+| Logs (with the visitors' addresses) | Docker's logs of the containers | No limit set by the demo: their rotation is yours (Docker's log options, logrotate). |
+| The instances' metrics list | Volume `demo-targets` | Rewritten at each start and stop of an instance. |
 | Hub state (instances in use) | Volume `hub-state` (JupyterHub's base) | Updated at each start and removal. |
 | HTTPS certificate | Volumes `caddy-data`, `caddy-config` | Renewed by Caddy. |
 | Tor state | The Tor container's memory file system | Until the container restarts. |
 
 ### Metrics
 
-None set up yet. The logs of the containers (`docker compose logs`) show the starts and
-removals of instances.
+- The hub's own metrics: `/hub/metrics` (JupyterHub), readable with the token
+  `DEMO_HUB_METRICS_TOKEN` only.
+- Each instance's node: `b2`'s metrics on `DEMO_B2_METRICS_LISTEN` (off when empty). The
+  hub lists the running instances in `/run/demo-targets/instances.json` (Prometheus's
+  file_sd format, label `session`: random, never the visitor's name).
+- The supervision's agent reads both and sends them to the NodusRetis supervision.
+
+### Checks at start and health
+
+Each container checks its conditions at its start, and stops with a message that names
+the one missing (`docker compose logs <service>`):
+
+- the hub: its package versions, its pages, both texts files with every text, the
+  instances' image on the server, and `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` within the
+  server's memory;
+- the entrance (Caddy): `DEMO_LEGAL_NOTICE` set.
+
+The hub has a Docker health check: `docker compose ps` shows it `unhealthy` when it does
+not answer, or when the idle culler, the demand culler or the session page does not run.
 
 ### Manual
 
@@ -72,8 +97,12 @@ This README and the comments of [`demo.env.example`](demo.env.example).
 ### Data management
 
 - Retention: nothing a visitor does outlives their instance. An instance is removed after
-  `DEMO_MAX_AGE_SECONDS`, or earlier when idle (`DEMO_IDLE_SECONDS`, shorter once the demo
-  is `DEMO_BUSY_PERCENT` full); the check runs every `DEMO_CULL_EVERY_SECONDS`.
+  `DEMO_MAX_AGE_SECONDS` and the end message, or earlier when idle (`DEMO_IDLE_SECONDS`,
+  shorter once the demo is `DEMO_BUSY_PERCENT` full); the check runs every
+  `DEMO_CULL_EVERY_SECONDS`. If the culler does not run, an instance stops by itself one
+  check later. No instance is stopped only to make room for a new visitor.
+- The logs keep the visitors' addresses with no limit set by the demo: their rotation is
+  yours.
 - Purge: `docker compose --env-file demo.env down` stops everything; removing the volumes
   forgets the hub state and the certificate.
 - Formats: the B2 node's own; JupyterHub's SQLite base; Caddy's files.
@@ -83,7 +112,8 @@ This README and the comments of [`demo.env.example`](demo.env.example).
 From the settings, not measured yet:
 
 - Memory: up to `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` (50 × 256 MB, about 13 GB) plus
-  the hub, Tor and Caddy. Lower `DEMO_MAX_INSTANCES` on a small server.
+  the hub, Tor and Caddy. The hub does not start when this is more than the server's
+  memory: lower `DEMO_MAX_INSTANCES` on a small server.
 - Processor: up to `DEMO_MAX_INSTANCES` × `DEMO_CPU_LIMIT` (50 × 0.5 = 25 processors) when
   every instance is busy; most of the time far less.
 - Disk: the images, and some MB of volumes. The visitors' data stays in memory.
@@ -100,34 +130,52 @@ In the account that will run the demo, type these two lines:
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo/install.sh
-bash install.sh --host demo.nodusretis.org --contact abuse@nodusretis.org
+bash install.sh --host demo.nodusretis.org --contact abuse@nodusretis.org \
+  --legal https://nodusretis.org/legal-notice
 ```
 
 The demo then opens at https://demo.nodusretis.org/.
 
-To update the demo, simply run the second line again.
+To update the demo, simply run `bash install.sh` again. The texts shown to the visitors
+are in `~/.config/nodusretis-demo/texts/`: yours to change, kept at each update.
 
 ### Install it without the script
 
 In the account that will run the demo:
 
 ```bash
-# Docker and its compose plugin
-curl -fsSL https://get.docker.com/rootless | sh
+# Docker 29.10.1, rootless, and its compose plugin 5.8.1: versions fixed, each file
+# checked against its published SHA-256.
+a="$(uname -m)"
+d="https://download.docker.com/linux/static/stable/$a"
+c="https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-$a"
+tmp="$(mktemp -d)"
+for f in "$d/docker-29.10.1.tgz" "$d/docker-rootless-extras-29.10.1.tgz" "$c"; do
+  (cd "$tmp" && curl -fsSLO "$f" && curl -fsSL "$f.sha256" | sha256sum -c)
+done
+mkdir -p ~/bin ~/.docker/cli-plugins
+tar -xzf "$tmp/docker-29.10.1.tgz" -C ~/bin --strip-components=1
+tar -xzf "$tmp/docker-rootless-extras-29.10.1.tgz" -C ~/bin --strip-components=1
+install -m 0755 "$tmp/docker-compose-linux-$a" ~/.docker/cli-plugins/docker-compose
+export PATH="$HOME/bin:$PATH"
+dockerd-rootless-setuptool.sh install
+export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
 
-export PATH="$HOME/bin:$PATH" DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
-mkdir -p ~/.docker/cli-plugins
-curl -fsSL -o ~/.docker/cli-plugins/docker-compose \
-  "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)"
-chmod +x ~/.docker/cli-plugins/docker-compose
-
-
-# The demo's files and settings
-base=https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo
-curl -fsSLO "$base/compose.yaml"
-curl -fsSL -o demo.env "$base/demo.env.example"
-sed -i -e "s|^DEMO_HOST=.*|DEMO_HOST=demo.yourdomain.org|" \
+# The demo's files and settings, taken from the hub image of the version you install:
+# the files and the images always go together. latest, or a release's tag.
+v=latest
+hub="ghcr.io/wvmscs/nodusretis-demo-hub:$v"
+docker pull "$hub"
+docker run --rm "$hub" cat /srv/demo/compose.yaml > compose.yaml
+docker run --rm "$hub" cat /srv/demo/demo.env.example > demo.env
+mkdir -p texts
+docker run --rm "$hub" cat /srv/demo/texts/fr.txt > texts/fr.txt
+docker run --rm "$hub" cat /srv/demo/texts/en.txt > texts/en.txt
+chmod 600 demo.env
+sed -i -e "s|^DEMO_VERSION=.*|DEMO_VERSION=$v|" \
+  -e "s|^DEMO_HOST=.*|DEMO_HOST=demo.yourdomain.org|" \
   -e "s|^DEMO_REPORT_CONTACT=.*|DEMO_REPORT_CONTACT=abuse@yourdomain.org|" \
+  -e "s|^DEMO_LEGAL_NOTICE=.*|DEMO_LEGAL_NOTICE=https://yourdomain.org/legal-notice|" \
   -e "s|^DEMO_ENV_FILE=.*|DEMO_ENV_FILE=$PWD/demo.env|" \
   -e "s|^DOCKER_SOCK=.*|DOCKER_SOCK=/run/user/$(id -u)/docker.sock|" demo.env
 
@@ -138,13 +186,27 @@ docker compose --env-file demo.env up -d
 sudo loginctl enable-linger "$USER"
 ```
 
-Update:
+The texts shown to the visitors are in `texts/fr.txt` and `texts/en.txt`: change them
+as you wish, without a restart. A text removed while the demo runs: `docker compose ps`
+shows the hub `unhealthy`, and `docker inspect` gives the reason.
+
+Update, with the version in `DEMO_VERSION` (`latest`, or the new release's tag):
 
 ```sh
+v=latest
+sed -i -e "s|^DEMO_VERSION=.*|DEMO_VERSION=$v|" demo.env
+hub="ghcr.io/wvmscs/nodusretis-demo-hub:$v"
+docker pull "$hub"
+docker run --rm "$hub" cat /srv/demo/compose.yaml > compose.yaml
 docker compose --env-file demo.env pull
-docker pull ghcr.io/wvmscs/nodusretis-demo:latest
 docker compose --env-file demo.env up -d
 ```
+
+`compose.yaml` comes from the hub image that `docker compose pull` then uses: the files
+and the images are of the same version. Your `demo.env` and your texts are kept. A
+setting or a text added by the new version: the container concerned does not start and
+names it (`docker compose --env-file demo.env logs hub caddy`); add it, from
+`docker run --rm "$hub" cat /srv/demo/demo.env.example` or `/srv/demo/texts/`.
 
 ### Behind an NGINX proxy
 
@@ -153,15 +215,18 @@ NGINX ends HTTPS with its own certificate and passes the requests to the demo, i
 The demo then has no certificate of its own.
 
 In the examples below, the name is `demo.yourdomain.org`, it points to the NGINX
-computer, and the demo's computer has the address `192.0.2.10`.
+computer, which has the address `192.0.2.20`, and the demo's computer has the address
+`192.0.2.10`.
 
 **1. On the demo's computer**, in the account of the demo, in the folder of `demo.env`:
 
 ```sh
-sed -i -e "/^DEMO_SCHEME=/d" \
+sed -i -e "/^DEMO_SCHEME=/d" -e "/^DEMO_TRUSTED_PROXIES=/d" \
   -e "s|^DEMO_HTTP_PORT=.*|DEMO_HTTP_PORT=8080|" \
   -e "s|^DEMO_HTTPS_PORT=.*|DEMO_HTTPS_PORT=8443|" demo.env
 echo "DEMO_SCHEME=http" >> demo.env
+# The NGINX computer's address: the demo then logs the visitor's address, not NGINX's.
+echo "DEMO_TRUSTED_PROXIES=192.0.2.20" >> demo.env
 docker compose --env-file demo.env up -d
 ```
 
@@ -200,7 +265,8 @@ The file [`nginx/nodusretis-demo.conf`](nginx/nodusretis-demo.conf), commented:
   kept open;
 - up to 10 MB per request: the files a visitor sends (`DEMO_MAX_UPLOAD_MB`, 8 MB by
   default);
-- no access log: the demo keeps no visitor address.
+- the visitor's address passed in `X-Forwarded-For`, logged by the demo; no access log in
+  NGINX itself.
 
 **Result.** `nginx -t` prints `test is successful`. `curl -I http://demo.yourdomain.org/`
 answers `301` towards `https://`. https://demo.yourdomain.org/ opens the demo's entrance

@@ -6,6 +6,12 @@
 # {$DEMO_HOST} comes from demo.env (compose.yaml).
 {
 	admin off
+	# The proxy in front of the demo, when there is one (the address ranges of
+	# DEMO_TRUSTED_PROXIES, separated by spaces): Caddy then takes the visitor's address
+	# from its X-Forwarded-For, for its log and for the hub. Empty: no proxy is trusted.
+	servers {
+		trusted_proxies static {$DEMO_TRUSTED_PROXIES}
+	}
 }
 
 {$DEMO_HOST} {
@@ -33,19 +39,23 @@
 	handle /hub/token* {
 		redir * / 302
 	}
+	# The visitor's NodusRetis: the page forbids every frame (frame-ancestors 'none',
+	# X-Frame-Options DENY). The demo's own session page (/services/session/) shows it in
+	# a frame, to warn before the end and to end the session: only this site may frame it.
+	handle /user/* {
+		reverse_proxy hub:8000 {
+			header_down Content-Security-Policy "frame-ancestors 'none'" "frame-ancestors 'self'"
+			header_down X-Frame-Options SAMEORIGIN
+		}
+	}
 	handle {
 		reverse_proxy hub:8000
 	}
+	# The log keeps the visitor's address (client_ip). Caddy writes the values of Cookie,
+	# Set-Cookie and Authorization as REDACTED in every log (Caddy 2.11.9,
+	# internal/logmarshalers.go line 26). Its rotation is the administrator's, with the
+	# standard tools (docker's log options, logrotate).
 	log {
 		output stdout
-		# The visitors' addresses are not kept in the log.
-		format filter {
-			wrap json
-			fields {
-				request>remote_ip delete
-				request>client_ip delete
-				request>headers>Cookie delete
-			}
-		}
 	}
 }
