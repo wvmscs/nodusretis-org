@@ -139,6 +139,45 @@ The demo then opens at https://demo.nodusretis.org/.
 To update the demo, simply run `bash install.sh` again. The texts shown to the visitors
 are in `~/.config/nodusretis-demo/texts/`: yours to change, kept at each update.
 
+### Update an installation made by the script, without the script
+
+The script keeps the settings in `~/.config/nodusretis-demo/demo.env`, the texts in
+`~/.config/nodusretis-demo/texts/`, and the demo's files in
+`~/.local/share/nodusretis-demo/current/`. In the account of the demo:
+
+```sh
+env=~/.config/nodusretis-demo/demo.env
+hub=ghcr.io/wvmscs/nodusretis-demo-hub:latest   # or the DEMO_VERSION of demo.env
+cd ~/.local/share/nodusretis-demo/current
+
+# compose.yaml of the new version, from its hub image
+docker pull "$hub"
+docker run --rm "$hub" cat /srv/demo/compose.yaml > compose.yaml
+
+# Images and start
+docker compose --env-file "$env" pull
+docker compose --env-file "$env" up -d
+docker compose --env-file "$env" ps
+```
+
+**Result.** `ps` shows the hub `healthy` after about a minute. A setting or a text added
+by the new version: the container concerned stops and names it
+(`docker compose --env-file "$env" logs hub caddy`).
+
+Once, for an installation made before the visitors' texts and the legal notice, before
+`docker compose … pull`:
+
+```sh
+mkdir -p ~/.config/nodusretis-demo/texts
+docker run --rm "$hub" cat /srv/demo/texts/fr.txt > ~/.config/nodusretis-demo/texts/fr.txt
+docker run --rm "$hub" cat /srv/demo/texts/en.txt > ~/.config/nodusretis-demo/texts/en.txt
+echo "DEMO_TEXTS=$HOME/.config/nodusretis-demo/texts" >> "$env"
+echo "DEMO_LEGAL_NOTICE=https://yourdomain.org/legal-notice" >> "$env"
+```
+
+Behind NGINX, also see `DEMO_TRUSTED_PROXIES` and `X-Forwarded-For` in
+[Behind an NGINX proxy](#behind-an-nginx-proxy).
+
 ### Install it without the script
 
 In the account that will run the demo:
