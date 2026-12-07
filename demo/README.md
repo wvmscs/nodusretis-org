@@ -85,7 +85,7 @@ the one missing (`docker compose logs <service>`):
 - the hub: its package versions, its pages, every text in each texts file (yours or the image's), the
   instances' image on the server, and `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` within the
   server's memory;
-- the entrance (Caddy): `DEMO_LEGAL_NOTICE` set.
+- the entrance (Caddy): the legal notice, `texts/legal.txt`, written.
 
 The hub has a Docker health check: `docker compose ps` shows it `unhealthy` when it does
 not answer, or when the idle culler, the demand culler or the session page does not run.
@@ -130,8 +130,7 @@ In the account that will run the demo, type these two lines:
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo/install.sh
-bash install.sh --host demo.nodusretis.org --contact abuse@nodusretis.org \
-  --legal https://nodusretis.org/legal-notice
+bash install.sh --host demo.nodusretis.org --contact abuse@nodusretis.org
 ```
 
 The demo then opens at https://demo.nodusretis.org/.
@@ -147,8 +146,9 @@ else to change, by version:
 
 Images of 7 December 2026 (end of the visit, « demo full » page, start checks, metrics):
 
-- `demo.env`, required: `DEMO_LEGAL_NOTICE`, the address of your legal notice page.
-  Without it, the entrance (caddy) does not start and says so.
+- Required: your legal notice, written in `legal.txt` of the texts folder (`texts/`
+  beside `compose.yaml`, or `DEMO_TEXTS`), shown at `/legal-notice` and linked from the
+  entrance. Without it, the entrance (caddy) does not start and says so.
 - `demo.env`: `DEMO_MAX_INSTANCES` × `DEMO_MEM_LIMIT` must fit in the server's memory;
   otherwise the hub does not start and gives both values.
 - Behind NGINX, so that the logs keep the visitor's address and not NGINX's:
@@ -191,11 +191,11 @@ docker run --rm "$hub" cat /srv/demo/demo.env.example > demo.env
 mkdir -p texts
 docker run --rm "$hub" cat /srv/demo/texts/fr.txt > texts/fr.txt
 docker run --rm "$hub" cat /srv/demo/texts/en.txt > texts/en.txt
+nano texts/legal.txt   # your legal notice (publisher, host...), shown at /legal-notice
 chmod 600 demo.env
 sed -i -e "s|^DEMO_VERSION=.*|DEMO_VERSION=$v|" \
   -e "s|^DEMO_HOST=.*|DEMO_HOST=demo.yourdomain.org|" \
   -e "s|^DEMO_REPORT_CONTACT=.*|DEMO_REPORT_CONTACT=abuse@yourdomain.org|" \
-  -e "s|^DEMO_LEGAL_NOTICE=.*|DEMO_LEGAL_NOTICE=https://yourdomain.org/legal-notice|" \
   -e "s|^DEMO_ENV_FILE=.*|DEMO_ENV_FILE=$PWD/demo.env|" \
   -e "s|^DOCKER_SOCK=.*|DOCKER_SOCK=/run/user/$(id -u)/docker.sock|" demo.env
 

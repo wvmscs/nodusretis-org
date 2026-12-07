@@ -170,14 +170,22 @@ class Session(unittest.TestCase):
 
 
 class CaddyStart(unittest.TestCase):
-    def test_refuses_without_legal_notice(self):
-        env = {k: v for k, v in os.environ.items() if k != "DEMO_LEGAL_NOTICE"}
-        run = subprocess.run(
+    def start(self, legal):
+        env = dict(os.environ, DEMO_LEGAL_FILE=legal)
+        return subprocess.run(
             ["sh", os.path.join(DEMO, "caddy-start.sh")], env=env, capture_output=True, text=True
         )
-        self.assertEqual(run.returncode, 1)
-        self.assertIn("DEMO_LEGAL_NOTICE", run.stderr)
-        self.assertIn("caddy does not start", run.stderr)
+
+    def test_refuses_without_legal_notice(self):
+        with tempfile.TemporaryDirectory() as d:
+            for content in (None, ""):
+                legal = os.path.join(d, "legal.txt")
+                if content is not None:
+                    write(legal, content)
+                run = self.start(legal)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn("caddy does not start", run.stderr)
+                self.assertIn("legal.txt", run.stderr)
 
 
 if __name__ == "__main__":

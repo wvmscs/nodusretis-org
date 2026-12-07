@@ -7,7 +7,7 @@
 # updates. Everything runs in rootless Docker, never in a Docker running as root.
 #
 #   curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo/install.sh
-#   bash install.sh --host demo.example.org --contact abuse@example.org --legal <address>
+#   bash install.sh --host demo.example.org --contact abuse@example.org
 #
 # Nothing is built here: the images are on ghcr.io, made from each published release,
 # and docker compose pulls them. The demo's files (compose.yaml, demo.env.example, texts)
@@ -39,7 +39,6 @@ trap 'rm -rf "$TMP"' EXIT
 
 HOST=""
 CONTACT=""
-LEGAL=""
 NO_START=0
 UNINSTALL=0
 
@@ -53,8 +52,6 @@ Docker in the account if it is not there):
 
   --host NAME        public name of the demo (DEMO_HOST), needed at the first install
   --contact ADDRESS  report address shown to visitors (DEMO_REPORT_CONTACT), same
-  --legal URL        address of the legal notice page, linked from the entrance
-                     (DEMO_LEGAL_NOTICE), same
   --no-start         install, but do not start the demo now
   --uninstall        stop the demo and remove its files (demo.env is kept)
   -h, --help         show this help
@@ -77,12 +74,11 @@ die() {
 parse_args() {
     while [ $# -gt 0 ]; do
         case "$1" in
-            --host | --contact | --legal)
+            --host | --contact)
                 [ $# -ge 2 ] || die "$1 needs a value"
                 case "$1" in
                     --host) HOST="$2" ;;
                     --contact) CONTACT="$2" ;;
-                    --legal) LEGAL="$2" ;;
                 esac
                 shift 2
                 ;;
@@ -210,7 +206,6 @@ settings() {
     fi
     [ -z "$HOST" ] || set_setting DEMO_HOST "$HOST"
     [ -z "$CONTACT" ] || set_setting DEMO_REPORT_CONTACT "$CONTACT"
-    [ -z "$LEGAL" ] || set_setting DEMO_LEGAL_NOTICE "$LEGAL"
     set_setting DEMO_TEXTS "${CONFIG_DIR}/texts"
     # Computed for this account, whatever was written.
     set_setting DEMO_ENV_FILE "$ENV_FILE"
@@ -221,9 +216,8 @@ settings() {
     case "$(setting DEMO_REPORT_CONTACT)" in
         "" | *example.org) die "no report address yet: $0 --contact <address>" ;;
     esac
-    case "$(setting DEMO_LEGAL_NOTICE)" in
-        "" | *example.org*) die "no legal notice page yet: $0 --legal <address>" ;;
-    esac
+    [ -s "${CONFIG_DIR}/texts/legal.txt" ] ||
+        die "no legal notice yet: write it in ${CONFIG_DIR}/texts/legal.txt (shown at /legal-notice), then run this script again"
 }
 
 # The texts shown to the visitors: added when missing, never replaced (the administrator
