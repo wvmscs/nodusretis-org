@@ -18,7 +18,9 @@ services:
       BLOSSOM2_METRICS_LISTEN: "${BLOSSOM2_METRICS_LISTEN:-:9100}"
 
   metrics_agent:
-    image: "ghcr.io/wvmscs/nodus-metrics:${METRICS_AGENT_VERSION:-latest}"
+    # A fixed version: the one agent.example.toml of this repository is written for. Both
+    # change together.
+    image: "ghcr.io/wvmscs/nodus-metrics:${METRICS_AGENT_VERSION:-0580f35e95de}"
     restart: unless-stopped
     command: [nodus-metrics-agent, run, --config, /etc/nm/agent.toml]
     environment:
