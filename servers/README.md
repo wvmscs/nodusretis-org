@@ -73,6 +73,7 @@ Update: `docker compose pull && docker compose up -d`.
 | `RELAY_LISTEN` | empty (`[network]` of `nostr-relay/config.toml`) | Where the relay listens in its container |
 | `NIP29_RELAY_SECRET` | empty: made at the first start, kept in `nostr-relay/data/nip29.key` | Key of the relay for NIP-29 groups (nsec or 64 hex characters) |
 | `RELAY_VERSION`, `BLOSSOM_VERSION` | `latest` | The tag of the image: `latest`, or a commit of the source to stay on that version |
+| `LOG_MAX_SIZE`, `LOG_MAX_FILES` | `10m`, `5` | Logs of each service kept by Docker: size of one file, number of files (50 MB per service by default). Applied by `docker compose up -d` |
 
 ## Where a service listens
 
