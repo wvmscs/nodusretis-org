@@ -98,7 +98,8 @@ quand `texts/legal.txt` manque ou est vide.
 
 ### Manuel
 
-Ce README et les commentaires de [`demo.env.example`](demo.env.example).
+La page man [`docs/man/nodusretis-demo.fr.md`](docs/man/nodusretis-demo.fr.md), ce README
+et les commentaires de [`demo.env.example`](demo.env.example).
 
 ### Gestion des données
 
