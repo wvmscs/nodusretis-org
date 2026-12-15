@@ -94,7 +94,8 @@ missing or empty.
 
 ### Manual
 
-This README and the comments of [`demo.env.example`](demo.env.example).
+The man page [`docs/man/nodusretis-demo.md`](docs/man/nodusretis-demo.md), this README and
+the comments of [`demo.env.example`](demo.env.example).
 
 ### Data management
 
