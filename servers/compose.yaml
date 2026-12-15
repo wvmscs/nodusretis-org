@@ -11,7 +11,8 @@
 # data):
 #   compose.yaml
 #   compose.metrics.yaml      optional: the metrics (COMPOSE_FILE in .env)
-#   .env                      optional: versions, ports, RELAY_LISTEN, NIP29_RELAY_SECRET
+#   .env                      optional: versions, ports, RELAY_LISTEN, NIP29_RELAY_SECRET,
+#                             size of the logs (LOG_MAX_SIZE, LOG_MAX_FILES)
 #   nostr-relay/config.toml   from relay-config.example.toml
 #   nostr-relay/data/         database of the relay
 #   blossom2/config.env       from blossom2-config.example.env
@@ -47,8 +48,8 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: 10k
-        max-file: 10
+        max-size: "${LOG_MAX_SIZE:-10m}"
+        max-file: "${LOG_MAX_FILES:-5}"
 
   blossom2:
     hostname: blossom2
@@ -66,5 +67,5 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: 10k
-        max-file: 10
+        max-size: "${LOG_MAX_SIZE:-10m}"
+        max-file: "${LOG_MAX_FILES:-5}"

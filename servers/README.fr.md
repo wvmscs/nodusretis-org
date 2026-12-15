@@ -80,6 +80,7 @@ Sans lui, les valeurs par défaut ci-dessous s'appliquent ; `cat >> .env` ou
 | `RELAY_LISTEN` | vide (`[network]` de `nostr-relay/config.toml`) | Où le relais écoute dans son conteneur |
 | `NIP29_RELAY_SECRET` | vide : créée au premier démarrage, gardée dans `nostr-relay/data/nip29.key` | Clé du relais pour les groupes NIP-29 (nsec ou 64 caractères hexadécimaux) |
 | `RELAY_VERSION`, `BLOSSOM_VERSION` | `latest` | L'étiquette de l'image : `latest`, ou un commit de la source pour rester sur cette version |
+| `LOG_MAX_SIZE`, `LOG_MAX_FILES` | `10m`, `5` | Journaux de chaque service gardés par Docker : taille d'un fichier, nombre de fichiers (50 Mo par service par défaut). Appliqué par `docker compose up -d` |
 
 ## Où un service écoute
 
