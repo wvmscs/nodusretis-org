@@ -39,7 +39,8 @@ COPY demo/hub/jupyterhub_config.py demo/hub/demo_lib.py demo/hub/demand_culler.p
     /srv/jupyterhub/
 COPY demo/hub/templates /srv/jupyterhub/templates
 WORKDIR /srv/jupyterhub
-# The default texts; the server's own folder replaces them (compose.yaml).
+# The shipped texts, for a language the server's own folder (/srv/demo-texts,
+# compose.yaml) has no file for.
 COPY demo/texts /srv/jupyterhub/texts
 # The demo's own files, of this same version, for the administrator (demo/README.md):
 # docker run --rm <this image> cat /srv/demo/compose.yaml

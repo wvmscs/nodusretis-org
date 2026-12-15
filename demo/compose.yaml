@@ -59,8 +59,9 @@ services:
       - "${DOCKER_SOCK:?set DOCKER_SOCK in demo.env}:/var/run/docker.sock"
       - hub-state:/srv/jupyterhub/state
       # The texts shown to the visitors (fr.txt, en.txt), the administrator's folder,
-      # read at each page: DEMO_TEXTS, by default the folder texts beside this file.
-      - "${DEMO_TEXTS:-./texts}:/srv/jupyterhub/texts:ro"
+      # read at each page: DEMO_TEXTS, by default the folder texts beside this file. A
+      # language without its file there: the texts shipped in the hub image.
+      - "${DEMO_TEXTS:-./texts}:/srv/demo-texts:ro"
       # The list of the instances whose metrics the supervision's agent reads.
       - demo-targets:/run/demo-targets
     working_dir: /srv/jupyterhub/state
@@ -79,9 +80,6 @@ services:
       DEMO_HOST: "${DEMO_SCHEME:-https}://${DEMO_HOST:?set DEMO_HOST in demo.env}"
       DEMO_REPORT_CONTACT: "${DEMO_REPORT_CONTACT:?set DEMO_REPORT_CONTACT in demo.env}"
       DEMO_MAX_AGE_SECONDS: "${DEMO_MAX_AGE_SECONDS:-300}"
-      # The address of the legal notice page, linked from the entrance: Caddy does not
-      # start without it (caddy-start.sh).
-      DEMO_LEGAL_NOTICE: "${DEMO_LEGAL_NOTICE:-}"
       # The proxy in front of the demo, if any: its address ranges, separated by spaces.
       DEMO_TRUSTED_PROXIES: "${DEMO_TRUSTED_PROXIES:-}"
     ports:
@@ -90,6 +88,9 @@ services:
     volumes:
       - caddy-data:/data
       - caddy-config:/config
+      # The administrator's texts folder: legal.txt, the legal notice (Caddy does not
+      # start without it, caddy-start.sh).
+      - "${DEMO_TEXTS:-./texts}:/srv/texts:ro"
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     security_opt: [no-new-privileges:true]

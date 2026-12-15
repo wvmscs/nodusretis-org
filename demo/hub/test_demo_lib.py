@@ -50,6 +50,20 @@ class StartChecks(unittest.TestCase):
     def test_texts_shipped_are_complete(self):
         demo_lib.check_texts(os.path.join(DEMO, "texts"))
 
+    def test_texts_shipped_when_folder_empty(self):
+        # An update from a version without texts: no folder of the administrator's.
+        with tempfile.TemporaryDirectory() as d:
+            shipped = os.path.join(DEMO, "texts")
+            demo_lib.check_texts(d, shipped)
+            self.assertEqual(demo_lib.texts_file(d, "fr", shipped), os.path.join(shipped, "fr.txt"))
+            write(os.path.join(d, "fr.txt"), "".join(f"{n} = x\n" for n in demo_lib.TEXT_NAMES))
+            self.assertEqual(demo_lib.texts_file(d, "fr", shipped), os.path.join(d, "fr.txt"))
+
+    def test_texts_own_file_incomplete(self):
+        with tempfile.TemporaryDirectory() as d:
+            write(os.path.join(d, "en.txt"), "warning = x\n")
+            self.assertRefused(["en.txt", "end_title"], demo_lib.check_texts, d, os.path.join(DEMO, "texts"))
+
     def test_texts_file_missing(self):
         with tempfile.TemporaryDirectory() as d:
             full = "".join(f"{n} = x\n" for n in demo_lib.TEXT_NAMES)
@@ -156,14 +170,22 @@ class Session(unittest.TestCase):
 
 
 class CaddyStart(unittest.TestCase):
-    def test_refuses_without_legal_notice(self):
-        env = {k: v for k, v in os.environ.items() if k != "DEMO_LEGAL_NOTICE"}
-        run = subprocess.run(
+    def start(self, legal):
+        env = dict(os.environ, DEMO_LEGAL_FILE=legal)
+        return subprocess.run(
             ["sh", os.path.join(DEMO, "caddy-start.sh")], env=env, capture_output=True, text=True
         )
-        self.assertEqual(run.returncode, 1)
-        self.assertIn("DEMO_LEGAL_NOTICE", run.stderr)
-        self.assertIn("caddy does not start", run.stderr)
+
+    def test_refuses_without_legal_notice(self):
+        with tempfile.TemporaryDirectory() as d:
+            for content in (None, ""):
+                legal = os.path.join(d, "legal.txt")
+                if content is not None:
+                    write(legal, content)
+                run = self.start(legal)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn("caddy does not start", run.stderr)
+                self.assertIn("legal.txt", run.stderr)
 
 
 if __name__ == "__main__":

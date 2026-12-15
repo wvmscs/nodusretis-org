@@ -43,8 +43,9 @@ templates = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates"
 c.JupyterHub.template_paths = [templates]
 demo_lib.check_template([templates], "429.html")
 # The texts shown to the visitor, one file per language, read at each page: the server's
-# folder (compose.yaml mounts it here, read only).
-texts_dir = env("DEMO_TEXTS_DIR", "/srv/jupyterhub/texts")
+# folder (compose.yaml mounts it here, read only); for a language it has no file for, the
+# texts shipped in this image.
+texts_dir = env("DEMO_TEXTS_DIR", "/srv/demo-texts")
 demo_lib.check_texts(texts_dir)
 for package, version in (
     ("jupyterhub", "5.3.0"),
@@ -125,6 +126,16 @@ c.DockerSpawner.environment["DEMO_LIFETIME_SECONDS"] = str(max_age + 2 * cull_ev
 # Each visitor first comes to the session page (a service, below), which shows the
 # instance and the end of the demo.
 c.JupyterHub.default_url = "/services/session/"
+# The session page shows /hub/spawn in its frame: the « starting » page (spawn-pending)
+# and the « demo full » page (429) are hub pages. JupyterHub forbids every frame of its
+# pages by default (frame-ancestors 'none', handlers/base.py line 226 in 5.3.0, « Can be
+# overridden by defining Content-Security-Policy in settings['headers'] », line 219):
+# here only this site may frame them, as Caddy does for /user/*.
+c.JupyterHub.tornado_settings = {
+    "headers": {
+        "Content-Security-Policy": "frame-ancestors 'self'; report-uri /hub/security/csp-report"
+    }
+}
 
 # The metrics of each instance's node (b2 metrics), for the supervision's agent: where the
 # node serves them (DEMO_B2_METRICS_LISTEN, empty = not served), and the list of the

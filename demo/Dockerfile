@@ -94,4 +94,7 @@ COPY --from=release /release/page /srv/page
 COPY demo/Caddyfile /etc/caddy/Caddyfile
 COPY demo/entrance /srv/entrance
 COPY demo/caddy-start.sh /usr/local/bin/caddy-start
+# The legal notice removed or emptied while the demo runs: `docker compose ps` shows the
+# entrance « unhealthy », and the supervision reports it.
+HEALTHCHECK --interval=30s --timeout=5s CMD test -s /srv/texts/legal.txt
 CMD ["/usr/local/bin/caddy-start"]
