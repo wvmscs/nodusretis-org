@@ -110,6 +110,49 @@ curl -s http://127.0.0.1:40004/metrics | head -3
 The metrics are listed in `relay-config.example.toml` (`metrics_listen`) and in
 `blossom2-config.example.env` (`BLOSSOM2_METRICS_LISTEN`).
 
+## TURN server of the calls (optional)
+
+The TURN server relays the sound of a call between two people when they cannot reach
+each other directly (NAT, firewall), or when a user does not want to show their IP
+address to the other person. The sound stays encrypted end to end: the server cannot
+read it. The server is coturn, from its official image.
+
+Next to `compose.yaml`:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.turn.yaml
+mkdir -p coturn
+curl -fsSL -o coturn/turnserver.conf https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/turnserver.example.conf
+```
+
+In `.env`, add `compose.turn.yaml` to `COMPOSE_FILE` (for example
+`COMPOSE_FILE=compose.yaml:compose.turn.yaml`), and give the user name and the password:
+
+```sh
+TURN_USER=nodusretis
+TURN_PASSWORD=<a long random word>
+```
+
+The NodusRetis apps receive this user name and this password with the address of the
+server: they are not a secret. The limits of `coturn/turnserver.conf` (`total-quota`,
+`max-bps`, `bps-capacity`) keep the use of the server in bounds.
+
+Open in the firewall of the machine: port 3478 (UDP and TCP), and the UDP ports from
+`min-port` to `max-port` of `coturn/turnserver.conf`. When the machine is behind a NAT,
+give its public address in `external-ip`.
+
+Start: `docker compose up -d`. Result: `docker compose ps` shows `coturn` with the status
+`Up`, and `docker compose logs coturn` shows `listener opened on` for each address.
+
+| File or variable | Contents |
+| --- | --- |
+| `coturn/turnserver.conf` | where the server listens (`listening-ip`, `listening-port`), its ports, its limits, its security; each setting is explained in the file |
+| `TURN_USER`, `TURN_PASSWORD` (`.env`) | the user name and the password of the apps; required |
+| `TURN_VERSION` (`.env`) | the tag of the coturn image; default `latest` |
+
+The server uses the network of the machine (`network_mode: host`). A change of
+`coturn/turnserver.conf` applies at `docker compose up -d coturn`.
+
 ## Supervision agent (optional)
 
 For an operator who agreed with NodusRetis to share the state of their servers. The agent

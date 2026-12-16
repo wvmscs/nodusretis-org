@@ -112,6 +112,51 @@ curl -s http://127.0.0.1:40004/metrics | head -3
 La liste des métriques est dans `relay-config.example.toml` (`metrics_listen`) et dans
 `blossom2-config.example.env` (`BLOSSOM2_METRICS_LISTEN`).
 
+## Serveur TURN des appels (facultatif)
+
+Le serveur TURN relaie le son d'un appel entre deux personnes quand elles ne peuvent pas
+se joindre directement (NAT, pare-feu), ou quand un utilisateur ne veut pas montrer son
+adresse IP à l'autre personne. Le son reste chiffré de bout en bout : le serveur ne peut
+pas le lire. Le serveur est coturn, depuis son image officielle.
+
+À côté de `compose.yaml` :
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.turn.yaml
+mkdir -p coturn
+curl -fsSL -o coturn/turnserver.conf https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/turnserver.example.conf
+```
+
+Dans `.env`, ajouter `compose.turn.yaml` à `COMPOSE_FILE` (par exemple
+`COMPOSE_FILE=compose.yaml:compose.turn.yaml`), et donner le nom d'utilisateur et le mot
+de passe :
+
+```sh
+TURN_USER=nodusretis
+TURN_PASSWORD=<un long mot aléatoire>
+```
+
+Les applis NodusRetis reçoivent ce nom et ce mot de passe avec l'adresse du serveur : ce
+ne sont pas des secrets. Les limites de `coturn/turnserver.conf` (`total-quota`,
+`max-bps`, `bps-capacity`) bornent l'usage du serveur.
+
+Ouvrir dans le pare-feu de la machine : le port 3478 (UDP et TCP), et les ports UDP de
+`min-port` à `max-port` de `coturn/turnserver.conf`. Quand la machine est derrière un
+NAT, donner son adresse publique dans `external-ip`.
+
+Démarrer : `docker compose up -d`. Résultat : `docker compose ps` montre `coturn` avec
+l'état `Up`, et `docker compose logs coturn` montre `listener opened on` pour chaque
+adresse.
+
+| Fichier ou variable | Contenu |
+| --- | --- |
+| `coturn/turnserver.conf` | où le serveur écoute (`listening-ip`, `listening-port`), ses ports, ses limites, sa sécurité ; chaque réglage est expliqué dans le fichier |
+| `TURN_USER`, `TURN_PASSWORD` (`.env`) | le nom d'utilisateur et le mot de passe des applis ; obligatoires |
+| `TURN_VERSION` (`.env`) | l'étiquette de l'image coturn ; par défaut `latest` |
+
+Le serveur utilise le réseau de la machine (`network_mode: host`). Un changement de
+`coturn/turnserver.conf` s'applique à `docker compose up -d coturn`.
+
 ## Agent de supervision (facultatif)
 
 Pour un exploitant qui a convenu avec NodusRetis de partager l'état de ses serveurs.

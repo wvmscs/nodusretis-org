@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Optional: the TURN server of the calls (coturn, from its official image). It relays the
+# sound of a call between two people when they cannot reach each other directly (NAT,
+# firewall), or when a user does not want to show their IP address to the other person.
+# The sound stays encrypted end to end: the server cannot read it.
+# coturn: https://github.com/coturn/coturn (BSD licence).
+#
+# Files, next to compose.yaml:
+#   compose.turn.yaml          this file
+#   .env                       COMPOSE_FILE, TURN_USER, TURN_PASSWORD (see README.md)
+#   coturn/turnserver.conf     from turnserver.example.conf
+#
+# The server uses the network of the machine (network_mode: host): a call uses one UDP
+# port of a wide range for each person, and Docker publishes a wide range of ports
+# slowly. Where it listens is set in coturn/turnserver.conf (listening-ip, listening-port,
+# min-port, max-port).
+services:
+  coturn:
+    image: "docker.io/coturn/coturn:${TURN_VERSION:-latest}"
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro,Z
+    # The user name and the password come from .env, never from a file of this folder.
+    command:
+      - "-c"
+      - "/etc/coturn/turnserver.conf"
+      - "--user=${TURN_USER:?set TURN_USER in .env}:${TURN_PASSWORD:?set TURN_PASSWORD in .env}"
+    logging:
+      driver: json-file
+      options:
+        max-size: 10k
+        max-file: 10
