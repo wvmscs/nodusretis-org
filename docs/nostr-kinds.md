@@ -152,11 +152,11 @@ is the area of a geohash cell.
 | Field | 20000: message | 20001: presence |
 | --- | --- | --- |
 | `pubkey` | A key of the author for this cell only | same |
-| `tags` | `["g", <geohash>]`; `["n", <nickname>]` if any; `["t", "teleport"]` when the author is not in the cell; a NIP-13 `nonce` tag | `["g", <geohash>]` and a NIP-13 `nonce` tag |
+| `tags` | `["g", <geohash>]`; `["n", <nickname>]` if any; `["t", "teleport"]` when the author is not in the cell; an optional NIP-13 `nonce` tag | `["g", <geohash>]` and an optional NIP-13 `nonce` tag |
 | `content` | The text of the message | Empty |
 
-The relays do not store them (ephemeral range). Many relays that carry location channels
-ask for a NIP-13 proof of work. The bitchat apps use 8 bits by default.
+The relays do not store them (ephemeral range). The NIP-13 `nonce` tag is optional. Some
+relays ask for a proof of work; NodusRetis then adds it.
 
 Two additions of NodusRetis, that the bitchat apps ignore without harm:
 
