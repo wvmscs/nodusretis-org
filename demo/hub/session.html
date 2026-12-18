@@ -73,6 +73,17 @@ SPDX-License-Identifier: GPL-3.0-or-later
     let path = "";
     try { path = frame.contentWindow.location.pathname; } catch (e) { return; }
     if (starting.isConnected && path !== "blank" && !path.startsWith("/hub/spawn-pending/")) stopJingle();
+    // A failed start stays on the « starting » page: JupyterHub then turns its progress bar
+    // red (progress-bar-danger, templates/spawn_pending.html of 5.3.0) and writes the
+    // error there. The jingle then stops, and the page shows the error.
+    if (starting.isConnected && path.startsWith("/hub/spawn-pending/")) {
+      const bar = frame.contentDocument.getElementById("progress-bar");
+      const failed = () => bar && bar.classList.contains("progress-bar-danger");
+      if (failed()) stopJingle();
+      else if (bar) new MutationObserver((_, watch) => {
+        if (failed()) { watch.disconnect(); if (starting.isConnected) stopJingle(); }
+      }).observe(bar, { attributes: true, attributeFilter: ["class"] });
+    }
     if (started || !path.startsWith("/user/")) return;
     const reply = await fetch(body.dataset.prefix.replace(/\/?$/, "/") + "left", {
       cache: "no-store",
