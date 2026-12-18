@@ -36,6 +36,7 @@ COPY --from=hub-py /py/lib/ /usr/local/lib/python3.13/site-packages/
 COPY --from=hub-py /py/bin/ /usr/local/bin/
 COPY demo/hub/jupyterhub_config.py demo/hub/demo_lib.py demo/hub/demand_culler.py \
     demo/hub/session.py demo/hub/session.html demo/hub/session.js demo/hub/health.py \
+    demo/hub/jingle.mp4 \
     /srv/jupyterhub/
 COPY demo/hub/templates /srv/jupyterhub/templates
 WORKDIR /srv/jupyterhub

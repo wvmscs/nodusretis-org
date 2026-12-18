@@ -21,7 +21,7 @@ from jupyterhub.utils import url_path_join
 from tornado.httpclient import AsyncHTTPClient, HTTPRequest
 from tornado.httpserver import HTTPServer
 from tornado.ioloop import IOLoop
-from tornado.web import Application, RequestHandler, authenticated
+from tornado.web import Application, RequestHandler, StaticFileHandler, authenticated
 
 import demo_lib
 
@@ -48,6 +48,10 @@ class PageHandler(HubOAuthenticated, RequestHandler):
             page = f.read()
         page = page.replace("{{lang}}", lang).replace("{{prefix}}", html.escape(PREFIX))
         page = page.replace("{{texts}}", html.escape(json.dumps(texts), quote=True))
+        # The page asks /left with fetch(): JupyterHub accepts the visitor's cookie on a
+        # fetch only with this token (X-XSRFToken), since 4.1 (_xsrf_utils.py,
+        # _needs_check_xsrf: Sec-Fetch-Mode other than navigate).
+        page = page.replace("{{xsrf}}", html.escape(self.xsrf_token.decode("ascii"), quote=True))
         self.set_header("Cache-Control", "no-store")
         self.write(page)
 
@@ -92,6 +96,9 @@ def main():
             (url_path_join(PREFIX, "left"), LeftHandler),
             (url_path_join(PREFIX, "full"), FullHandler),
             (url_path_join(PREFIX, "session.js"), ScriptHandler),
+            # The jingle of the « starting » page, public. StaticFileHandler serves byte ranges:
+            # Safari plays a video only so.
+            (url_path_join(PREFIX, "(jingle\\.mp4)"), StaticFileHandler, {"path": HERE}),
             (url_path_join(PREFIX, "oauth_callback"), HubOAuthCallbackHandler),
         ],
         cookie_secret=os.urandom(32),

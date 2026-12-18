@@ -39,6 +39,9 @@ Ce que la démo ne montre pas :
   de visiteurs simultanés afin de garantir une bonne expérience, puis arrête et efface
   l'instance après quelques minutes. Quand toutes les places sont prises, un nouveau
   visiteur voit une page « démo pleine ».
+- **Pendant le démarrage de l'instance**, la page joue le jingle de NodusRetis en boucle.
+  Quand le navigateur refuse un son que le visiteur n'a pas demandé (Safari par défaut), le
+  jingle est joué sans son, avec un bouton pour activer le son.
 - **La fin de la visite** : 30 secondes avant la fin, la page prévient le visiteur. À la
   fin, elle le remercie et l'invite à installer NodusRetis sur son propre appareil ou
   serveur. Ensuite seulement, l'instance est effacée.
