@@ -24,3 +24,10 @@ path = ["geohash/manifest.json", "lists/*.json", "signer.pub.asc"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 William VITAL, FR (wvmscs)"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The jingle of the demo's « starting » page (a video with its sound).
+[[annotations]]
+path = "demo/hub/jingle.mp4"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 William VITAL, FR (wvmscs)"
+SPDX-License-Identifier = "GPL-3.0-or-later"
