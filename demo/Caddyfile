@@ -60,9 +60,14 @@
 	}
 	# The log keeps the visitor's address (client_ip). Caddy writes the values of Cookie,
 	# Set-Cookie and Authorization as REDACTED in every log (Caddy 2.11.9,
-	# internal/logmarshalers.go line 26). Its rotation is the administrator's, with the
+	# internal/logmarshalers.go line 26). The page of the session sends the hub's XSRF token
+	# in the X-XSRFToken header. This value is also the value of the _xsrf cookie, so the
+	# filter deletes this header from the log. Its rotation is the administrator's, with the
 	# standard tools (docker's log options, logrotate).
 	log {
 		output stdout
+		format filter {
+			request>headers>X-Xsrftoken delete
+		}
 	}
 }
