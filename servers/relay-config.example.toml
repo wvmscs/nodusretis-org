@@ -452,13 +452,14 @@ By using this service, you agree:
 # keys post in one channel, the channel enters a flood state: new keys must bring more
 # proof of work and only a few pass per minute; known keys write as usual. Readers may ask
 # `min_key_age` and `min_pow` in their filters. Key ages: nostr-relay/data/flood-keys.bin.
-# A change applies on `docker compose kill -s HUP nostr_relay`.
+# Every value is read again on `docker compose kill -s HUP nostr_relay`: no restart.
 # Default: true.
 #enabled = true
 
-# Proof of work (NIP-13 bits) always required, by kind. bitchat iOS sends none for 20000.
+# Proof of work (NIP-13 bits) always required, by kind. bitchat iOS sends none for 20000
+# and 20001: more than 0 refuses its users.
 # Default: none (limits.min_pow_difficulty, else 0).
-#pow_by_kind = { "20000" = 0 }
+#pow_by_kind = { "20000" = 0, "20001" = 0 }
 
 # A key is known this number of seconds after the relay first accepted it.
 # Default: 600.
@@ -478,7 +479,9 @@ By using this service, you agree:
 # Default: 300.
 #channel_per_min = 300
 
-# Events per minute per key, per address, per network (/24, /48). 0: no limit.
+# Events per minute per key, per address, per network (/24, /48). 0: no limit. A B2 node
+# sends many kind 20420 packets with one key: keep `key_per_min` well above that (for
+# example 300). Many users share an address (Tor exits, B2 nodes behind one router).
 # Defaults: 0, 0, 0.
 #key_per_min = 0
 #key_burst = 10
@@ -507,3 +510,8 @@ By using this service, you agree:
 
 # Largest `min_key_age` a filter may ask, in seconds. Default: 86400.
 #min_key_age_max = 86400
+
+# Most channels followed at the same time. When full, the quietest channels not in flood
+# state are forgotten first; if all are in flood state, a new channel is treated as
+# flooded. Default: 100000.
+#max_channels = 100000
