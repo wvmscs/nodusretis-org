@@ -25,6 +25,7 @@ nostrelay.circum.space:443,52.2245,8.826
 relay.cyberguy.fyi,52.3676,4.90414
 relay.olas.app,60.1699,24.9384
 relay.duck1123.com,43.6532,-79.3832
+relay.wavlake.com,41.2619,-95.8608
 cs-relay.nostrdev.com:443,50.4754,12.3683
 relay.aidatanorge.no,43.6532,-79.3832
 relay.lightning.pub:443,39.0438,-77.4874
@@ -137,10 +138,8 @@ relay.nostr.com,50.1109,8.68213
 nostr.bond,50.1109,8.68213
 nostr.stakey.net,52.6485,4.73787
 relay.bornheimer.app,50.1109,8.68213
-nostr.last.nl,52.6425,5.05972
 relay.merovingian.chat,39.1008,-94.5811
 bridge.tagomago.me,42.3601,-71.0589
-nostr.nodesmap.com,59.3293,18.0686
 nostr.spicyz.io,43.6532,-79.3832
 nostr.relay.hedwig.sh,60.1699,24.9384
 relay.nmail.li,50.9871,2.12554
@@ -297,7 +296,6 @@ relay.flashapp.me,43.6548,-79.3885
 relay.mostro.network,40.8302,-74.1299
 nostr.tac.lol,47.4748,-122.273
 relay.kizuna-miki.com,35.694,139.754
-inbox.scuba323.com,40.8218,-74.45
 nostras.app,38.7946,-106.535
 nostr.hifish.org,47.4009,8.57814
 fanfares.nostr1.com:443,40.7057,-74.0136
@@ -319,7 +317,6 @@ treuzkas.branruz.com,48.8575,2.35138
 relay-rpi.edufeed.org:443,49.4521,11.0767
 nostr.thalheim.io:443,60.1699,24.9384
 relay.wellorder.net,45.5201,-122.99
-relay.mwaters.net,50.9871,2.12554
 relay.staging.commonshub.brussels,49.4543,11.0746
 nostr-verified.wellorder.net,45.5201,-122.99
 nostr-pub.wellorder.net,45.5201,-122.99

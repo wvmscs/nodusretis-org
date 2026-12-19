@@ -11,8 +11,8 @@ Two images on ghcr.io:
 
 | Image | Service |
 | --- | --- |
-| `ghcr.io/wvmscs/nodusretis-relay` | Nostr relay (nostr-rs-relay with the additions of B2) |
-| `ghcr.io/wvmscs/nodusretis-blossom` | Blossom server (blossom2-rs): the files of the B2 nodes, encrypted |
+| `ghcr.io/wvmscs/nodusretis-relay` | Nostr relay (nostr-rs-relay with the additions of NodusRetis) |
+| `ghcr.io/wvmscs/nodusretis-blossom` | Blossom server (blossom2-rs): the files of the NodusRetis nodes, encrypted |
 
 The server only pulls the images. Nothing is cloned or compiled there.
 
@@ -57,16 +57,38 @@ Start:
 docker compose up -d
 ```
 
+Result: `docker compose ps` shows `nostr_relay` and `blossom2` with the status `Up`.
+
+The machine publishes the relay on port 40001 and Blossom on port 40002. The users reach
+them through `wss://` and `https://`: put an HTTPS proxy in front of these ports, and give
+its addresses in `trusted_proxy` (relay) and `BLOSSOM2_TRUSTED_PROXY` (Blossom).
+
 Update: `docker compose pull && docker compose up -d`.
 
 ## Settings of compose.yaml (optional `.env`)
+
+`<root>/.env` is a text file in the folder of `compose.yaml`, one line `NAME=value` per
+setting. Docker Compose reads it by itself at each `docker compose` command run in
+`<root>`. Its name starts with a dot: `ls -a` shows it. Without it, the defaults below
+apply; `cat >> .env` or `echo … >> .env` creates it.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `RELAY_PORTS`, `BLOSSOM2_PORTS` | `40001:8080`, `40002:8000` | Where the machine publishes each service (Docker `ports`) |
 | `RELAY_LISTEN` | empty (`[network]` of `nostr-relay/config.toml`) | Where the relay listens in its container |
 | `NIP29_RELAY_SECRET` | empty: made at the first start, kept in `nostr-relay/data/nip29.key` | Key of the relay for NIP-29 groups (nsec or 64 hex characters) |
-| `RELAY_VERSION`, `BLOSSOM_VERSION` | `latest` | An image tag (a commit of the source) |
+| `RELAY_VERSION`, `BLOSSOM_VERSION` | `latest` | The tag of the image: `latest`, or a commit of the source to stay on that version |
+| `LOG_MAX_SIZE`, `LOG_MAX_FILES` | `10m`, `5` | Logs of each service kept by Docker: size of one file, number of files (50 MB per service by default). Applied by `docker compose up -d` |
+
+## Where a service listens
+
+The administrator chooses: an IP address, a name, `:port` (every interface, IPv6 first),
+`iface:eth0:port`, `unix:/path`, several separated by commas. A change applies without a
+restart:
+
+- relay: edit `[network] listen` in `nostr-relay/config.toml`, then
+  `docker compose kill -s HUP nostr_relay`;
+- Blossom: `docker compose exec blossom2 blossom2-rs listen <endpoints>`.
 
 ## Metrics
 
@@ -88,15 +110,124 @@ curl -s http://127.0.0.1:40004/metrics | head -3
 The metrics are listed in `relay-config.example.toml` (`metrics_listen`) and in
 `blossom2-config.example.env` (`BLOSSOM2_METRICS_LISTEN`).
 
-## Where a service listens
+## TURN server of the calls (optional)
 
-The administrator chooses: an IP address, a name, `:port` (every interface, IPv6 first),
-`iface:eth0:port`, `unix:/path`, several separated by commas. A change applies without a
-restart:
+The TURN server relays the sound of a call between two people when they cannot reach
+each other directly (NAT, firewall), or when a user does not want to show their IP
+address to the other person. The sound stays encrypted end to end: the server cannot
+read it. The server is coturn, from its official image.
 
-- relay: edit `[network] listen` in `nostr-relay/config.toml`, then
-  `docker compose kill -s HUP nostr_relay`;
-- Blossom: `docker compose exec blossom2 blossom2-rs listen <endpoints>`.
+Next to `compose.yaml`:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.turn.yaml
+mkdir -p coturn
+curl -fsSL -o coturn/turnserver.conf https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/turnserver.example.conf
+```
+
+In `.env`, add `compose.turn.yaml` to `COMPOSE_FILE` (for example
+`COMPOSE_FILE=compose.yaml:compose.turn.yaml`), and give the user name and the password:
+
+```sh
+TURN_USER=nodusretis
+TURN_PASSWORD=<a long random word>
+```
+
+The NodusRetis apps receive this user name and this password with the address of the
+server: they are not a secret. The limits of `coturn/turnserver.conf` (`total-quota`,
+`max-bps`, `bps-capacity`) keep the use of the server in bounds.
+
+Open in the firewall of the machine: port 3478 (UDP and TCP), and the UDP ports from
+`min-port` to `max-port` of `coturn/turnserver.conf`. When the machine is behind a NAT,
+give its public address in `external-ip`.
+
+Start: `docker compose up -d`. Result: `docker compose ps` shows `coturn` with the status
+`Up`, and `docker compose logs coturn` shows `listener opened on` for each address.
+
+| File or variable | Contents |
+| --- | --- |
+| `coturn/turnserver.conf` | where the server listens (`listening-ip`, `listening-port`), its ports, its limits, its security; each setting is explained in the file |
+| `TURN_USER`, `TURN_PASSWORD` (`.env`) | the user name and the password of the apps; required |
+| `TURN_VERSION` (`.env`) | the tag of the coturn image; default `latest` |
+
+The server uses the network of the machine (`network_mode: host`). A change of
+`coturn/turnserver.conf` applies at `docker compose up -d coturn`.
+
+## Supervision agent (optional)
+
+For an operator who agreed with NodusRetis to share the state of their servers. The agent
+sends only the metrics of a closed list: no address, no key, no user. It opens no port.
+You receive a token and an address from NodusRetis.
+
+### Install
+
+In `<root>`, the folder of `compose.yaml`:
+
+```sh
+cd <root>
+curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.agent.yaml
+mkdir -p metrics-agent
+curl -fsSL -o metrics-agent/agent.toml https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/agent.example.toml
+touch .env && chmod 600 .env
+sed -i '/^COMPOSE_FILE=/d; /^NODUS_METRICS_TOKEN=/d' .env
+cat >> .env <<'END'
+COMPOSE_FILE=compose.yaml:compose.agent.yaml
+NODUS_METRICS_TOKEN=<the token you received>
+END
+```
+
+- `chmod 600`: `<root>/.env` now holds the token; only the owner of the file may read it.
+- `sed` removes an earlier `COMPOSE_FILE` or `NODUS_METRICS_TOKEN` line, so that each
+  setting has one line only.
+- If you also use « Metrics » above (ports of the machine), the `COMPOSE_FILE` line is
+  `COMPOSE_FILE=compose.yaml:compose.metrics.yaml:compose.agent.yaml`. Without it:
+  `COMPOSE_FILE=compose.yaml:compose.agent.yaml`. The agent needs only
+  `compose.agent.yaml`: it reads the services inside Docker.
+
+Result: `<root>/compose.agent.yaml`, `<root>/metrics-agent/agent.toml`, and `<root>/.env`
+with these two lines.
+
+In `<root>/metrics-agent/agent.toml`: `instance` (the name of the server) and `[send] url`
+(the address you received). Each `[[target]]` reads one service of `<root>/compose.yaml`
+by its name (`nostr_relay`, `blossom2`): remove the one you do not run. Then, in `<root>`:
+
+```sh
+docker compose up -d
+docker compose run --rm metrics_agent nodus-metrics-agent show --config /etc/nm/agent.toml
+docker compose logs metrics_agent
+```
+
+`up -d` starts the relay and Blossom again with their metrics, and starts the agent.
+`/etc/nm/agent.toml` is `<root>/metrics-agent/agent.toml` seen from inside the container.
+
+Result: `show` prints exactly what leaves the server, with `up{…} 1` for each service; the
+log says `started`, with no `not read` and no `sending failed`.
+
+### Version
+
+`compose.agent.yaml` names the image of the agent by a fixed version
+(`METRICS_AGENT_VERSION`, default: the version that `agent.example.toml` of this
+repository is written for). An update of this repository changes both together: take the
+two files again, then `docker compose pull && docker compose up -d`. Keep your
+`<root>/metrics-agent/agent.toml`; compare it with the new `agent.example.toml`.
+
+### Stop
+
+```sh
+cd <root>
+sed -i 's/^COMPOSE_FILE=.*/COMPOSE_FILE=compose.yaml/; /^NODUS_METRICS_TOKEN=/d' .env
+docker compose up -d --remove-orphans
+rm -rf metrics-agent compose.agent.yaml
+```
+
+With « Metrics » above, the line is `COMPOSE_FILE=compose.yaml:compose.metrics.yaml`.
+Then tell NodusRetis: they remove your token from the supervision.
+
+| Variable (`<root>/.env`) | Default | Meaning |
+| --- | --- | --- |
+| `NODUS_METRICS_TOKEN` | none (required) | The token you received |
+| `METRICS_AGENT_VERSION` | the version in `compose.agent.yaml` | An image tag of `ghcr.io/wvmscs/nodus-metrics` |
+| `RELAY_METRICS_LISTEN`, `BLOSSOM2_METRICS_LISTEN` | `:9100` | Where the services give their metrics in their container |
 
 ## Credits
 
@@ -108,5 +239,6 @@ restart:
 
 ## The images
 
-Each image is built for `linux/amd64` and `linux/arm64`, only from merged code, and
-published with two tags: the source commit and `latest`.
+Each image is built for `linux/amd64` and `linux/arm64`. It has two tags: `latest`, the
+newest version, and the commit of its source, a fixed version. To stay on a version or
+go back to one, give its commit in `RELAY_VERSION` or `BLOSSOM_VERSION`.

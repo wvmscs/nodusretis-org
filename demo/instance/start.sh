@@ -11,7 +11,8 @@ set -euo pipefail
 port="$1"
 data="${B2_HOME:-/data/b2}"
 
-b2 init --nickname "${DEMO_NICKNAME:-visitor}" >/dev/null
+# Each visitor gets their own nickname: DEMO_NICKNAME and 4 random digits.
+b2 init --nickname "${DEMO_NICKNAME:-visitor}$(printf '%04d' $((RANDOM % 10000)))" >/dev/null
 # No BLE, no direct transport: the node reaches the others through the Nostr relays of
 # B2_NOSTR_RELAYS only, through the Tor proxy of B2_TOR_SOCKS.
 b2 run &

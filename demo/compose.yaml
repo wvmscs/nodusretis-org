@@ -5,15 +5,39 @@
 # never one running as root):
 #   docker compose --env-file ~/.config/nodusretis-demo/demo.env up -d
 # (install.sh does it). Every value comes from demo.env. The images are on ghcr.io, made
-# from each published release; DEMO_VERSION picks
-# one (a release's tag), latest by default. The instances themselves are not services here: the hub
-# starts one container per visitor from DEMO_IMAGE, on the network demo-internal.
+# from each published release; DEMO_VERSION picks one (a release's tag), latest by default.
+# `docker compose pull` updates them all, the instances' image too. The hub, not compose,
+# starts one container per visitor from that image, on the network demo-internal.
 name: nodusretis-demo
 
 services:
   # The one Tor client of every instance, at the fixed address of B2_TOR_SOCKS.
   tor:
     image: "ghcr.io/wvmscs/nodusretis-demo-tor:${DEMO_VERSION:-latest}"
+    # Where it listens, and who may use it, from demo.env: DEMO_TOR_LISTEN, a list of
+    # address:port separated by commas, IPv6 first then IPv4 (default: its own address on
+    # the instances' network, DEMO_TOR_IP, port 9050), and DEMO_TOR_ALLOW, the networks
+    # that may use it, separated by commas (default: DEMO_INTERNAL_SUBNET).
+    # IsolateClientAddr: two instances never share a circuit, so a relay that blocks one
+    # circuit blocks one instance only.
+    environment:
+      DEMO_TOR_LISTEN: "${DEMO_TOR_LISTEN:-${DEMO_TOR_IP:?set DEMO_TOR_IP in demo.env}:9050}"
+      DEMO_TOR_ALLOW: "${DEMO_TOR_ALLOW:-${DEMO_INTERNAL_SUBNET:?set DEMO_INTERNAL_SUBNET in demo.env}}"
+    command:
+      - sh
+      - -c
+      - |
+        option=--SocksPort
+        set -- tor -f /etc/tor/torrc
+        for endpoint in $$(echo "$$DEMO_TOR_LISTEN" | tr , ' '); do
+          set -- "$$@" "$$option" "$$endpoint IsolateClientAddr IsolateSOCKSAuth"
+          option=--+SocksPort
+        done
+        policy=
+        for network in $$(echo "$$DEMO_TOR_ALLOW" | tr , ' '); do
+          policy="$$policy accept $$network,"
+        done
+        exec "$$@" --SocksPolicy "$$policy reject *"
     read_only: true
     tmpfs:
       - /var/lib/tor:size=64m,mode=1777
@@ -34,6 +58,12 @@ services:
     volumes:
       - "${DOCKER_SOCK:?set DOCKER_SOCK in demo.env}:/var/run/docker.sock"
       - hub-state:/srv/jupyterhub/state
+      # The texts shown to the visitors (fr.txt, en.txt), the administrator's folder,
+      # read at each page: DEMO_TEXTS, by default the folder texts beside this file. A
+      # language without its file there: the texts shipped in the hub image.
+      - "${DEMO_TEXTS:-./texts}:/srv/demo-texts:ro"
+      # The list of the instances whose metrics the supervision's agent reads.
+      - demo-targets:/run/demo-targets
     working_dir: /srv/jupyterhub/state
     security_opt: [no-new-privileges:true]
     networks: [demo-public, demo-internal]
@@ -45,21 +75,36 @@ services:
     # Caddy with the entrance page and the release's page files.
     image: "ghcr.io/wvmscs/nodusretis-demo-caddy:${DEMO_VERSION:-latest}"
     environment:
-      DEMO_HOST: "${DEMO_HOST:?set DEMO_HOST in demo.env}"
+      # Caddy's site address: https://<name> (its own Let's Encrypt certificate) or, behind
+      # a proxy that ends HTTPS, http://<name> (DEMO_SCHEME in demo.env).
+      DEMO_HOST: "${DEMO_SCHEME:-https}://${DEMO_HOST:?set DEMO_HOST in demo.env}"
       DEMO_REPORT_CONTACT: "${DEMO_REPORT_CONTACT:?set DEMO_REPORT_CONTACT in demo.env}"
       DEMO_MAX_AGE_SECONDS: "${DEMO_MAX_AGE_SECONDS:-300}"
+      # The proxy in front of the demo, if any: its address ranges, separated by spaces.
+      DEMO_TRUSTED_PROXIES: "${DEMO_TRUSTED_PROXIES:-}"
     ports:
       - "${DEMO_HTTP_PORT:-80}:80"
       - "${DEMO_HTTPS_PORT:-443}:443"
     volumes:
       - caddy-data:/data
       - caddy-config:/config
+      # The administrator's texts folder: legal.txt, the legal notice (Caddy does not
+      # start without it, caddy-start.sh).
+      - "${DEMO_TEXTS:-./texts}:/srv/texts:ro"
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     security_opt: [no-new-privileges:true]
     networks: [demo-public]
     depends_on: [hub]
     restart: unless-stopped
+
+  # The image of the instances: the hub starts one container per visitor from it, never
+  # compose (scale 0). It is a service here only so that `docker compose pull` updates it
+  # with the others.
+  instance:
+    image: "${DEMO_IMAGE:-ghcr.io/wvmscs/nodusretis-demo:${DEMO_VERSION:-latest}}"
+    scale: 0
+    network_mode: none
 
 networks:
   # The instances' network, without any route to the Internet: they reach only the Tor
@@ -75,5 +120,6 @@ networks:
 
 volumes:
   hub-state:
+  demo-targets:
   caddy-data:
   caddy-config:
