@@ -8,6 +8,7 @@
 # la démo tourne, le hub passe « unhealthy » et le nomme.
 # end_text : les données sont effacées au plus 2 × DEMO_CULL_EVERY_SECONDS (1 minute) après la fin.
 
+starting_text = Votre NodusRetis se prépare. Merci de patienter, il s'ouvrira ici dans quelques instants.
 warning = Votre essai se termine dans 30 secondes.
 end_title = Merci d'avoir essayé NodusRetis !
 end_text = Votre démo est terminée et ses données seront effacées dans la minute. Pour continuer, installez NodusRetis sur votre propre appareil ou votre propre serveur : c'est la meilleure façon de l'utiliser.

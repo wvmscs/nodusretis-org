@@ -39,7 +39,8 @@ Ce que la démo ne montre pas :
   de visiteurs simultanés afin de garantir une bonne expérience, puis arrête et efface
   l'instance après quelques minutes. Quand toutes les places sont prises, un nouveau
   visiteur voit une page « démo pleine ».
-- **Pendant le démarrage de l'instance**, la page joue le jingle de NodusRetis une fois en
+- **Pendant le démarrage de l'instance**, une ligne au-dessus du jingle demande au visiteur
+  de patienter (`starting_text` des textes). La page joue le jingle de NodusRetis une fois en
   entier, puis en boucle jusqu'à ce que l'instance soit prête. Une erreur l'arrête tout de
   suite (« démo pleine », démarrage en échec). Sous le jingle, un lien ouvre la page de la
   release, pour installer NodusRetis (`end_install_label`, `end_install_url` des textes).
@@ -160,6 +161,15 @@ sont gardés à chaque mise à jour.
 À chaque mise à jour, le `compose.yaml` de la démo est remplacé par celui de la nouvelle
 version (dans la nouvelle image du hub, `/srv/demo/compose.yaml`) ; votre `demo.env` et
 vos textes sont gardés. Ce qu'il faut changer en plus, par version :
+
+Images de décembre 2026, deuxième mise à jour (jingle, lien d'installation, ligne
+« patientez », 15 minutes) :
+
+- Obligatoire si vous avez vos propres textes : la ligne `starting_text` dans chacun de vos
+  fichiers (`fr.txt`, `en.txt`). Copiez-la des fichiers de l'image
+  (`/srv/jupyterhub/texts/`). Sans elle, le hub ne démarre pas et nomme le texte manquant.
+- Une visite dure 15 minutes par défaut. Si votre `demo.env` fixe `DEMO_MAX_AGE_SECONDS`,
+  il garde votre valeur.
 
 Images du 7 décembre 2026 (fin de visite, page « démo pleine », contrôles au démarrage,
 métriques) :

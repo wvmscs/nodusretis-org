@@ -39,7 +39,8 @@ What the demo does not show:
   visitors at the same time so that each one has a good experience, then stops and deletes
   the instance after a few minutes. When every place is taken, a new visitor sees a
   « demo full » page.
-- **While the instance starts**, the page plays the NodusRetis jingle once in full, then
+- **While the instance starts**, a line above the jingle asks the visitor to wait
+  (`starting_text` of the texts). The page plays the NodusRetis jingle once in full, then
   in a loop until the instance is there. An error stops it at once (« demo full », a failed
   start). Under the jingle, a link opens the release page, to install NodusRetis
   (`end_install_label`, `end_install_url` of the texts). When the
@@ -152,6 +153,15 @@ are in `~/.config/nodusretis-demo/texts/`: yours to change, kept at each update.
 At each update, the demo's `compose.yaml` is replaced by the new version's (in the new
 hub image, at `/srv/demo/compose.yaml`); your `demo.env` and your texts are kept. What
 else to change, by version:
+
+Images of December 2026, second update (jingle, link to install, line « please wait »,
+15 minutes):
+
+- Required, if you have your own texts: the line `starting_text` in each of your files
+  (`fr.txt`, `en.txt`). Copy it from the files of the image (`/srv/jupyterhub/texts/`).
+  Without it, the hub does not start and names the missing text.
+- The time of a visit is 15 minutes by default. If your `demo.env` sets
+  `DEMO_MAX_AGE_SECONDS`, it keeps your value.
 
 Images of 7 December 2026 (end of the visit, « demo full » page, start checks, metrics):
 

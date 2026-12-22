@@ -8,6 +8,7 @@
 # demo runs, the hub shows « unhealthy » and names it.
 # end_text: the data is deleted at most 2 × DEMO_CULL_EVERY_SECONDS (1 minute) after the end.
 
+starting_text = Your NodusRetis is getting ready. Please wait, it will open here in a moment.
 warning = Your trial ends in 30 seconds.
 end_title = Thank you for trying NodusRetis!
 end_text = Your demo has ended and its data will be deleted within a minute. To continue, install NodusRetis on your own device or your own server: this is the best way to use it.
