@@ -39,7 +39,9 @@ What the demo does not show:
   visitors at the same time so that each one has a good experience, then stops and deletes
   the instance after a few minutes. When every place is taken, a new visitor sees a
   « demo full » page.
-- **While the instance starts**, the page plays the NodusRetis jingle in a loop. When the
+- **While the instance starts**, the page plays the NodusRetis jingle once in full, then
+  in a loop until the instance is there. An error stops it at once (« demo full », a failed
+  start). When the
   browser refuses a sound the visitor has not asked for (Safari by default), the jingle
   plays without sound, with a button to turn the sound on.
 - **The end of the visit**: 30 seconds before the end, the page warns the visitor. At the

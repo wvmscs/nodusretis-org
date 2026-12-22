@@ -27,9 +27,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 <body data-texts="{{texts}}" data-prefix="{{prefix}}" data-xsrf="{{xsrf}}">
 <div id="warning" role="alert" hidden></div>
 <iframe id="instance" src="/hub/spawn" title="NodusRetis"></iframe>
-<!-- The jingle, in a loop, over the frame while the visitor's instance starts. -->
+<!-- The jingle, over the frame while the visitor's instance starts: once in full, then in a
+     loop until the instance is there. -->
 <div id="starting">
-  <video id="jingle" src="./jingle.mp4" loop playsinline preload="auto"></video>
+  <video id="jingle" src="./jingle.mp4" playsinline preload="auto"></video>
   <button id="sound" type="button" aria-label="Sound" hidden>🔊</button>
 </div>
 <main id="end" hidden>
@@ -50,29 +51,48 @@ SPDX-License-Identifier: GPL-3.0-or-later
   install.textContent = texts.end_install_label;
   install.href = texts.end_install_url;
   let started = false;
-  // The jingle plays until the frame shows another page than the hub's « starting »
-  // page: the visitor's instance, or the « demo full » page. A browser may refuse a sound
-  // the visitor has not asked for (Safari by default): the jingle then plays without
-  // sound, and the button turns the sound on.
+  // The jingle plays once in full, then in a loop until the visitor's instance is there.
+  // The instance shows only at the end of the first play, or at once when the instance is
+  // there later. An error stops the jingle at once: « demo full », a failed start, or any
+  // other page in the frame. A browser may refuse a sound the visitor has not asked for
+  // (Safari by default): the jingle then plays without sound, and the button turns the sound
+  // on. If the jingle cannot play at all, nothing waits for it.
   const starting = document.getElementById("starting");
   const jingle = document.getElementById("jingle");
   const sound = document.getElementById("sound");
+  let firstPlayDone = false;
+  let instanceThere = false;
   sound.addEventListener("click", () => { jingle.muted = false; jingle.play(); sound.hidden = true; });
+  function stopJingle() {
+    if (!starting.isConnected) return;
+    jingle.pause();
+    starting.remove();
+  }
+  function firstPlayEnded() {
+    firstPlayDone = true;
+    if (instanceThere) { stopJingle(); return; }
+    jingle.loop = true;
+    jingle.play().catch(() => {});
+  }
+  jingle.addEventListener("ended", () => { if (!firstPlayDone) firstPlayEnded(); });
+  jingle.addEventListener("error", () => { if (!firstPlayDone) firstPlayEnded(); });
   jingle.play().catch(() => {
     jingle.muted = true;
     sound.hidden = false;
-    jingle.play().catch(() => {});
+    jingle.play().catch(() => firstPlayEnded());
   });
-  function stopJingle() {
-    jingle.pause();
-    starting.remove();
+  // The visitor's instance is there: it shows now, or at the end of the first play.
+  function instanceReady() {
+    instanceThere = true;
+    if (firstPlayDone) stopJingle();
   }
   // When the frame shows the visitor's own instance, ask once for the time left: at each
   // load of the frame, and once now (the frame may have loaded before this script ran).
   async function check() {
     let path = "";
     try { path = frame.contentWindow.location.pathname; } catch (e) { return; }
-    if (starting.isConnected && path !== "blank" && !path.startsWith("/hub/spawn-pending/")) stopJingle();
+    if (starting.isConnected && path.startsWith("/user/")) instanceReady();
+    else if (starting.isConnected && path !== "blank" && !path.startsWith("/hub/spawn-pending/")) stopJingle();
     // A failed start stays on the « starting » page: JupyterHub then turns its progress bar
     // red (progress-bar-danger, templates/spawn_pending.html of 5.3.0) and writes the
     // error there. The jingle then stops, and the page shows the error.
