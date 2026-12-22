@@ -498,8 +498,14 @@ class DemoAuthenticator(Authenticator):
         return None  # no password form: the providers only
 
     async def refresh_user(self, user, handler=None):
-        """The browser of each request: authorised, and for this account."""
-        if handler is None:
+        """The browser of each request: authorised, and for this account.
+
+        A request with an API token (the session page asks the hub's API with the token
+        it got for the visitor) carries no browser cookie: it is accepted. The token was
+        given to a browser that passed this check, and a revocation removes the
+        account's tokens.
+        """
+        if handler is None or getattr(handler, "_token_authenticated", False):
             return True
         value = handler.get_secure_cookie(BROWSER_COOKIE, max_age_days=self.browser_max_days)
         account = self.store.browser_account(value.decode() if value else None)

@@ -70,6 +70,16 @@ class Logs(unittest.TestCase):
         self.assertEqual(scrub("/hub/login?next=%2Fhub%2Fenter"), "/hub/login?next=%2Fhub%2Fenter")
 
 
+class Refresh(unittest.TestCase):
+    def test_token_request_accepted_without_browser_cookie(self):
+        import asyncio
+        from types import SimpleNamespace
+
+        handler = SimpleNamespace(_token_authenticated=True)
+        ok = asyncio.run(demo_auth.DemoAuthenticator.refresh_user(None, SimpleNamespace(name="a1"), handler))
+        self.assertTrue(ok)
+
+
 class Claims(unittest.TestCase):
     def test_issuer_and_audience_checked(self):
         from tornado.web import HTTPError

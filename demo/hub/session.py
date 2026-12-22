@@ -149,6 +149,14 @@ class JingleHandler(HubOAuthenticated, StaticFileHandler):
         return super().get(path, include_body)
 
 
+class CallbackHandler(HubOAuthCallbackHandler):
+    """The hub's sign-in return, logged without its query: the code and the state are
+    not recorded."""
+
+    def _request_summary(self):
+        return f"{self.request.method} {self.request.path} ({self.request.remote_ip})"
+
+
 def main():
     app = Application(
         [
@@ -157,7 +165,7 @@ def main():
             (url_path_join(PREFIX, "full"), FullHandler),
             (url_path_join(PREFIX, "session.js"), ScriptHandler),
             (url_path_join(PREFIX, "(jingle\\.mp4)"), JingleHandler, {"path": HERE}),
-            (url_path_join(PREFIX, "oauth_callback"), HubOAuthCallbackHandler),
+            (url_path_join(PREFIX, "oauth_callback"), CallbackHandler),
         ],
         cookie_secret=os.urandom(32),
     )
