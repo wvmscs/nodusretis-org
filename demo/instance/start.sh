@@ -24,12 +24,20 @@ for _ in $(seq 1 150); do
 done
 b2 status >/dev/null 2>&1 || { echo "node not answering after 300 s" >&2; exit 1; }
 # B2_CHANNELS: channels, and invitation links of servers (nodusretis://server?...): the
-# node joins each channel and enters each server.
+# node joins each channel and enters each server. It keeps the id of each server (the
+# link's id=...), to leave it when the instance ends.
+servers=()
 IFS=, read -r -a channels <<<"${B2_CHANNELS:-#general}"
 for c in "${channels[@]}"; do
   case "$c" in
     "") ;;
-    nodusretis://server\?*) b2 server join "$c" >/dev/null 2>&1 || true ;;
+    nodusretis://server\?*)
+      b2 server join "$c" >/dev/null 2>&1 || continue
+      IFS='&' read -r -a params <<<"${c#*\?}"
+      for p in "${params[@]}"; do
+        [[ "$p" == id=* ]] && servers+=("${p#id=}")
+      done
+      ;;
     *) b2 join "${c#\#}" >/dev/null 2>&1 || true ;;
   esac
 done
@@ -45,5 +53,18 @@ B2_WEB_CODE="" b2 web --http --listen "${DEMO_WEB_LISTEN:-127.0.0.1:$port}" --pa
   --role "${DEMO_ROLE:-admin}" --base-path "${JUPYTERHUB_SERVICE_PREFIX:-/}" \
   --max-upload-mb "${DEMO_MAX_UPLOAD_MB:-8}" "${demo[@]}" &
 web=$!
-trap 'kill "$node" "$web" 2>/dev/null || true' EXIT TERM INT
+# At the end (the visit is over, the instance is stopped): the node leaves each server
+# it entered, so that the servers do not keep one member per visit. The node then has a
+# few seconds to send the leave events, before it is stopped.
+end() {
+  trap - EXIT TERM INT
+  if [[ ${#servers[@]} -gt 0 ]] && kill -0 "$node" 2>/dev/null; then
+    for s in "${servers[@]}"; do
+      b2 server leave "$s" >/dev/null 2>&1 || true
+    done
+    sleep "${DEMO_LEAVE_SECONDS:-3}"
+  fi
+  kill "$node" "$web" 2>/dev/null || true
+}
+trap end EXIT TERM INT
 wait -n "$node" "$web"
