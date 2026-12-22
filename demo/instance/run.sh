@@ -151,7 +151,8 @@ max_wait=$(($(left) - 5))
 ((wait_s > 0)) && sleep "$wait_s"
 
 # 4. Wipe: the node withdraws its lists of private relays, then stops.
-b2 panic --confirm EFFACER >/dev/null 2>&1 || log "panic refused by the node"
+# The node may stop before its answer: b2's message is logged, the node's state decides.
+out="$(b2 panic --confirm EFFACER 2>&1 >/dev/null)" || log "b2 panic: ${out##*$'\n'}"
 while alive && (($(left) > 0)); do
   sleep 1
 done
