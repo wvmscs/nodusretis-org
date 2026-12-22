@@ -216,8 +216,13 @@ settings() {
     case "$(setting DEMO_REPORT_CONTACT)" in
         "" | *example.org) die "no report address yet: $0 --contact <address>" ;;
     esac
-    [ -s "${CONFIG_DIR}/texts/legal.txt" ] ||
-        die "no legal notice yet: write it in ${CONFIG_DIR}/texts/legal.txt (shown at /legal-notice), then run this script again"
+    [ -s "${CONFIG_DIR}/texts/legal.html" ] || [ -s "${CONFIG_DIR}/texts/legal.txt" ] ||
+        die "no legal notice yet: write it in ${CONFIG_DIR}/texts/legal.html (or legal.txt; shown at /legal-notice), then run this script again"
+    # The key that signs the cookies of the private site: made once, here, never shown.
+    [ -n "$(setting DEMO_COOKIE_SECRET)" ] ||
+        set_setting DEMO_COOKIE_SECRET "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+    grep -qE '^DEMO_OAUTH_(GOOGLE|GITHUB|APPLE)_ID=.+' "$ENV_FILE" ||
+        die "no sign-in provider yet: set DEMO_OAUTH_GOOGLE_*, DEMO_OAUTH_GITHUB_* or DEMO_OAUTH_APPLE_* in ${ENV_FILE} (README.md, \"Access by invitation\"), then run this script again"
 }
 
 # The texts shown to the visitors: added when missing, never replaced (the administrator

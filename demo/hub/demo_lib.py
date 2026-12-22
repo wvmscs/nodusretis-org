@@ -23,6 +23,16 @@ TEXT_NAMES = (
     "end_install_url",
     "full_title",
     "full_text",
+    "login_title",
+    "login_text",
+    "login_with",
+    "home_label",
+    "refused_title",
+    "invite_invalid",
+    "refused_invitation",
+    "refused_mail",
+    "refused_browsers",
+    "refused_generic",
 )
 # The languages of the texts: French when the browser prefers it, else English, as the
 # entrance page.
