@@ -337,7 +337,7 @@ The texts shown to the visitors are in `texts/fr.txt` and `texts/en.txt`: change
 as you wish, without a restart. A text removed while the demo runs: `docker compose ps`
 shows the hub `unhealthy`, and `docker inspect` gives the reason.
 
-Update, with the version in `DEMO_VERSION` (`latest`, or the new release's tag):
+Update, with the version in `DEMO_VERSION` (`latest`, the new release's tag, or `main-<commit>` for NodusRetis built from the main branch):
 
 ```sh
 v=latest
