@@ -20,7 +20,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
 </head>
 <body>
 {{if $fr}}
-<h1>NodusRetis : démo publique</h1>
+<h1>SITE PRIVÉ</h1>
+<section>
+  <p>Ce site de démonstration est réservé à la famille et aux amis de son
+  administrateur.</p>
+  <p>L'accès se fait uniquement sur invitation. Merci de ne pas partager vos accès.</p>
+</section>
 <section>
   <p>Vous recevez votre propre instance NodusRetis : un nœud avec sa propre identité,
   créée maintenant, et sa page. Elle joint les autres par Tor. Elle dure
@@ -37,9 +42,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
   <p>Le serveur journalise l'adresse IP de chaque visite.</p>
   <p><a href="/legal-notice">Mentions légales</a></p>
 </section>
-<p><a class="enter" href="/hub/">Entrer</a></p>
+<p><a class="enter" href="/hub/enter">Entrer</a></p>
 {{else}}
-<h1>NodusRetis: public demo</h1>
+<h1>PRIVATE SITE</h1>
+<section>
+  <p>This demonstration site is for the family and friends of its administrator
+  only.</p>
+  <p>Access is by invitation only. Please do not share your access.</p>
+</section>
 <section>
   <p>You get a NodusRetis instance of your own: a node with its own identity, made now, and
   its page. It reaches the others through Tor. It lasts
@@ -56,7 +66,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   <p>The server logs the IP address of each visit.</p>
   <p><a href="/legal-notice">Legal notice</a></p>
 </section>
-<p><a class="enter" href="/hub/">Enter</a></p>
+<p><a class="enter" href="/hub/enter">Enter</a></p>
 {{end}}
 </body>
 </html>

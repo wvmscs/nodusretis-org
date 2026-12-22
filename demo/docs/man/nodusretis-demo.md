@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# nodusretis-demo - public web demo of NodusRetis
+# nodusretis-demo - private web demo of NodusRetis
 
 ## SYNOPSIS
 
@@ -21,6 +21,10 @@ The visitor sees a warning 30 seconds before the end, then a thank-you message w
 installation links. Only then is the instance removed. When every place is taken, a new
 visitor sees a « demo full » page.
 
+The site is private. Only the entrance page, `/assets/*` and `/legal-notice` are open.
+A person enters with an invitation of the administrator (`demo-admin`), a sign-in provider
+(Google, GitHub, Apple) and an authorised browser.
+
 Each container checks its conditions at its start. When one is missing, it stops and
 names it in its log. The hub and the entrance also have a Docker health check.
 
@@ -31,6 +35,9 @@ names it in its log. The hub and the entrance also have a Docker health check.
 - `ps`: Show the containers. `unhealthy`: see `docker inspect` for the reason.
 - `logs` *service*: Show the log of `hub`, `caddy` or `tor`. A refused start is there.
 - `down`: Stop the demo and remove the running instances.
+- `exec hub demo-admin` *command*: Invitations and accounts: `invite`, `link`,
+  `invitations`, `accounts`, `revoke invitation` *n*, `revoke browser` *n*, `remove`
+  *account*, `remove --invitation` *n*. Without a command: the list.
 
 ## ENVIRONMENT
 
@@ -50,14 +57,18 @@ All the settings are in `demo.env`. Its comments give each one. The main ones:
 - `DEMO_IDLE_SECONDS`, `DEMO_CULL_EVERY_SECONDS`: Idle time before a removal, and how often it is checked.
 - `DEMO_B2_METRICS_LISTEN`, `DEMO_HUB_METRICS_TOKEN`: Metrics of the instances and of the hub. Empty: none.
 - `B2_NOSTR_RELAYS`, `B2_CHANNELS`: Relays and first channels of each instance.
+- `DEMO_COOKIE_SECRET`: Key that signs the cookies, 64 hexadecimal digits. Required.
+- `DEMO_OAUTH_GOOGLE_*`, `DEMO_OAUTH_GITHUB_*`, `DEMO_OAUTH_APPLE_*`: Sign-in providers. One at least.
+- `DEMO_INVITE_DAYS`, `DEMO_LINK_DAYS`, `DEMO_LINK_USES`: Invitations.
+- `DEMO_BROWSER_IDLE_DAYS`, `DEMO_BROWSER_MAX_DAYS`, `DEMO_BROWSERS_PER_ACCOUNT`, `DEMO_NEW_BROWSER_NEEDS_INVITATION`: Authorised browsers.
 
 ## FILES
 
 - `compose.yaml`: The services. At each update, take the one of the new hub image: `docker run --rm ghcr.io/wvmscs/nodusretis-demo-hub:latest cat /srv/demo/compose.yaml`.
 - `demo.env`: The settings, mode 600. Model: `/srv/demo/demo.env.example` in the hub image.
-- `texts/legal.txt`: Your legal notice, shown at `/legal-notice`. Required: without it, the entrance does not start.
+- `texts/legal.html` or `texts/legal.txt`: Your legal notice, shown at `/legal-notice`. Required: without it, the entrance does not start.
 - `texts/fr.txt`, `texts/en.txt`: Texts shown to the visitors, one line `name = text` each, read at each page. Without them, the texts of the image.
-- Volumes `hub-state`, `caddy-data`, `caddy-config`: State of the hub and certificate of the entrance.
+- Volumes `hub-state`, `caddy-data`, `caddy-config`: State of the hub (with `demo-auth.sqlite`: invitations, accounts, browsers) and certificate of the entrance.
 
 The logs keep the visitors' addresses. The demo sets no limit: their rotation is yours.
 A visitor's data stays in the memory of their instance and goes with it.

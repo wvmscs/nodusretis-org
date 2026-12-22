@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The demo's JupyterHub: temporary accounts (tmpauthenticator), one container per visitor
+# The demo's JupyterHub: accounts by invitation (demo_auth.py), one container per visitor
 # (DockerSpawner on the account's rootless Docker), the idle culler, and the
 # demand culler of this folder. It runs in a container so that it reaches the instances
 # on the demo's internal network. Built from the repository's root:
@@ -36,10 +36,13 @@ COPY --from=hub-py /py/lib/ /usr/local/lib/python3.13/site-packages/
 COPY --from=hub-py /py/bin/ /usr/local/bin/
 COPY demo/hub/jupyterhub_config.py demo/hub/demo_lib.py demo/hub/demand_culler.py \
     demo/hub/session.py demo/hub/session.html demo/hub/session.js demo/hub/health.py \
+    demo/hub/demo_auth.py demo/hub/demo_store.py demo/hub/demo_admin.py demo/hub/login.html \
     demo/hub/jingle.mp4 \
     /srv/jupyterhub/
 COPY demo/hub/templates /srv/jupyterhub/templates
 WORKDIR /srv/jupyterhub
+# The administrator's command: docker compose exec hub demo-admin <command>
+COPY --chmod=755 demo/hub/demo-admin /usr/local/bin/demo-admin
 # The shipped texts, for a language the server's own folder (/srv/demo-texts,
 # compose.yaml) has no file for.
 COPY demo/texts /srv/jupyterhub/texts

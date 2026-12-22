@@ -31,11 +31,14 @@
 		root * /srv/page
 		file_server
 	}
-	# The legal notice, written by the administrator (texts/legal.txt), as plain text.
+	# The legal notice, written by the administrator: texts/legal.html (a web page), or
+	# texts/legal.txt (plain text) when there is no legal.html. Open to everyone, without
+	# a sign-in: the sign-in page is visible from the Internet.
 	handle /legal-notice {
 		root * /srv/texts
-		rewrite * /legal.txt
-		header Content-Type "text/plain; charset=utf-8"
+		try_files /legal.html /legal.txt
+		@text path /legal.txt
+		header @text Content-Type "text/plain; charset=utf-8"
 		file_server
 	}
 	# The hub's own pages (its home page, its API tokens) are not for visitors: back to
@@ -55,6 +58,8 @@
 			header_down X-Frame-Options SAMEORIGIN
 		}
 	}
+	# Every other page goes to the hub, which asks for a sign-in: the site is private
+	# (only /, /assets/* and /legal-notice are open).
 	handle {
 		reverse_proxy hub:8000
 	}
@@ -62,12 +67,24 @@
 	# Set-Cookie and Authorization as REDACTED in every log (Caddy 2.11.9,
 	# internal/logmarshalers.go line 26). The page of the session sends the hub's XSRF token
 	# in the X-XSRFToken header. This value is also the value of the _xsrf cookie, so the
-	# filter deletes this header from the log. Its rotation is the administrator's, with the
-	# standard tools (docker's log options, logrotate).
+	# filter deletes this header from the log. The log also hides the codes of the private
+	# site: the invitation code in /hub/invite/<code>, and code, state and ref in the
+	# addresses of a sign-in (the request, and the Location of a redirect). The Referer
+	# header can hold these addresses: it is deleted.
+	# Its rotation is the administrator's, with the standard tools (docker's log options,
+	# logrotate).
 	log {
 		output stdout
 		format filter {
 			request>headers>X-Xsrftoken delete
+			request>headers>Referer delete
+			request>uri multi_regexp {
+				regexp ^(/hub/invite/)[^/?]+ ${1}REDACTED
+				regexp ([?&](code|state|ref)=)[^&]* ${1}REDACTED
+			}
+			resp_headers>Location multi_regexp {
+				regexp ([?&](code|state|ref)=)[^&]* ${1}REDACTED
+			}
 		}
 	}
 }

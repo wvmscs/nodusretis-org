@@ -24,6 +24,7 @@ from tornado.ioloop import IOLoop
 from tornado.web import Application, RequestHandler, StaticFileHandler, authenticated
 
 import demo_lib
+import demo_store
 
 PREFIX = os.environ["JUPYTERHUB_SERVICE_PREFIX"]
 API = os.environ["JUPYTERHUB_API_URL"].rstrip("/")
@@ -31,6 +32,7 @@ TOKEN = os.environ["JUPYTERHUB_API_TOKEN"]
 TEXTS_DIR = os.environ["DEMO_TEXTS_DIR"]
 MAX_AGE = int(os.environ["DEMO_MAX_AGE_SECONDS"])
 HERE = os.path.dirname(os.path.abspath(__file__))
+STORE = demo_store.Store(os.environ["DEMO_AUTH_DB"])
 
 
 def texts_for(handler):
@@ -57,13 +59,18 @@ class PageHandler(HubOAuthenticated, RequestHandler):
 
     @authenticated
     async def get(self):
-        # A reload after the end of a visit: the culler removed the visitor's account, but
-        # the page's own cookie still names it. Without that account, the page cannot give
-        # the time left of the next visit. So the page forgets it and asks the hub again:
-        # the hub gives a new account, as at the first visit.
-        if await hub_user(self.get_current_user()["name"]) is None:
+        # The account was removed while the page's own cookie still names it: the page
+        # forgets it and asks the hub again, which asks for a sign-in.
+        name = self.get_current_user()["name"]
+        user = await hub_user(name)
+        if user is None:
             self.hub_auth.clear_cookie(self)
             self.redirect(self.request.uri)
+            return
+        # No instance and no visit asked from « Enter »: the visit is over (a reload after
+        # the end). The page shows the end, never a new visit (P20).
+        if "" not in user.get("servers", {}) and not STORE.visit_requested(name):
+            self.end_page()
             return
         lang, texts = texts_for(self)
         with open(os.path.join(HERE, "session.html"), encoding="utf-8") as f:
@@ -76,6 +83,22 @@ class PageHandler(HubOAuthenticated, RequestHandler):
         page = page.replace("{{xsrf}}", html.escape(self.xsrf_token.decode("ascii"), quote=True))
         self.set_header("Cache-Control", "no-store")
         self.write(page)
+
+
+    def end_page(self):
+        lang, texts = texts_for(self)
+        with open(os.path.join(HERE, "login.html"), encoding="utf-8") as f:
+            page = f.read()
+        link = '<p><a class="enter" href="{}">{}</a></p>'.format(
+            html.escape(texts["end_install_url"], quote=True), html.escape(texts["end_install_label"])
+        )
+        self.set_header("Cache-Control", "no-store")
+        self.write(
+            page.replace("{{lang}}", lang)
+            .replace("{{title}}", html.escape(texts["end_title"]))
+            .replace("{{text}}", html.escape(texts["end_text"]))
+            .replace("{{links}}", link)
+        )
 
 
 class LeftHandler(HubOAuthenticated, RequestHandler):
@@ -98,7 +121,9 @@ class LeftHandler(HubOAuthenticated, RequestHandler):
 
 
 class FullHandler(RequestHandler):
-    """The « demo full » texts, for the hub's 429 page: public texts, no account needed."""
+    """The « demo full » texts, for the hub's 429 page: fixed texts, no visitor's data. Open
+    without a sign-in: JupyterHub refuses the service's cookie on a fetch() without its
+    XSRF token (Sec-Fetch-Mode other than navigate), which the hub's page does not have."""
 
     def get(self):
         _, texts = texts_for(self)
@@ -106,10 +131,22 @@ class FullHandler(RequestHandler):
 
 
 class ScriptHandler(RequestHandler):
+    """The page's timing code: fixed code, no visitor's data. Open without a sign-in, for
+    the same reason as FullHandler (a module script is fetched in cors mode)."""
+
     def get(self):
         self.set_header("Content-Type", "text/javascript; charset=utf-8")
         with open(os.path.join(HERE, "session.js"), encoding="utf-8") as f:
             self.write(f.read())
+
+
+class JingleHandler(HubOAuthenticated, StaticFileHandler):
+    """The jingle, for a signed-in visitor only. StaticFileHandler serves byte ranges:
+    Safari plays a video only so."""
+
+    @authenticated
+    def get(self, path, include_body=True):
+        return super().get(path, include_body)
 
 
 def main():
@@ -119,9 +156,7 @@ def main():
             (url_path_join(PREFIX, "left"), LeftHandler),
             (url_path_join(PREFIX, "full"), FullHandler),
             (url_path_join(PREFIX, "session.js"), ScriptHandler),
-            # The jingle of the « starting » page, public. StaticFileHandler serves byte ranges:
-            # Safari plays a video only so.
-            (url_path_join(PREFIX, "(jingle\\.mp4)"), StaticFileHandler, {"path": HERE}),
+            (url_path_join(PREFIX, "(jingle\\.mp4)"), JingleHandler, {"path": HERE}),
             (url_path_join(PREFIX, "oauth_callback"), HubOAuthCallbackHandler),
         ],
         cookie_secret=os.urandom(32),

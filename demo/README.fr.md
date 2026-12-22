@@ -10,12 +10,17 @@ Version anglaise : [`README.md`](README.md).
 Essayez NodusRetis dans votre navigateur, sans rien installer. Chaque visiteur reçoit son
 propre NodusRetis pour quelques minutes.
 
+Le site est privé : l'accès se fait uniquement sur invitation (voir « Accès sur
+invitation »).
+
 ## Ce que la démo montre
 
 NodusRetis est une messagerie sans serveur central, entièrement distribuée :
 
-- **Pas de compte.** On ne vous demande ni nom, ni numéro de téléphone, ni adresse e-mail.
-  En entrant, vous recevez une identité nouvelle, rien qu'à vous.
+- **Pas de compte dans NodusRetis.** NodusRetis ne demande ni nom, ni numéro de téléphone,
+  ni adresse e-mail. En entrant, votre NodusRetis reçoit une identité nouvelle, rien qu'à
+  vous. (Le site privé de la démo demande lui-même aux personnes invitées de se connecter :
+  voir « Accès sur invitation ».)
 - **Des discussions de groupe publiques, privées ou sur invitation**, avec les autres
   visiteurs et avec les personnes qui utilisent les applications NodusRetis.
 - **Des discussions publiques autour d'un lieu**, avec les personnes qui utilisent les
@@ -33,8 +38,13 @@ Ce que la démo ne montre pas :
 
 ## Comment la démo est organisée
 
-- **Une page d'entrée** présente la démo, ses conditions d'utilisation et l'adresse où
-  signaler un message.
+- **Une page d'entrée** dit que le site est privé, présente la démo, ses conditions
+  d'utilisation et l'adresse où signaler un message. La page d'entrée, `/assets/*` (les
+  fichiers de la page publiée) et `/legal-notice` sont ouverts à tous ; toute autre page
+  demande une connexion.
+- **L'accès sur invitation** : une personne invitée ouvre son lien d'invitation, se
+  connecte avec un fournisseur de connexion, et son navigateur est autorisé. Les fois
+  suivantes, « Entrer » ouvre directement la démo dans ce navigateur.
 - **Un accueil** donne à chaque visiteur sa propre instance NodusRetis, contrôle le nombre
   de visiteurs simultanés afin de garantir une bonne expérience, puis arrête et efface
   l'instance après quelques minutes. Quand toutes les places sont prises, un nouveau
@@ -48,7 +58,9 @@ Ce que la démo ne montre pas :
   jingle est joué sans son, avec un bouton pour activer le son.
 - **La fin de la visite** : 30 secondes avant la fin, la page prévient le visiteur. À la
   fin, elle le remercie et l'invite à installer NodusRetis sur son propre appareil ou
-  serveur. Ensuite seulement, l'instance est effacée.
+  serveur. Ensuite seulement, l'instance est effacée. Le compte reste : une nouvelle visite
+  part seulement de « Entrer » sur la page d'entrée ; recharger la page après la fin montre
+  la fin.
 - **Le NodusRetis de chaque visiteur** est celui de la version publiée. Certains réglages
   sont toutefois restreints.
 
@@ -75,6 +87,13 @@ Ce que la démo ne montre pas :
 - La liste des instances pour les métriques : volume `demo-targets`, réécrite à chaque
   démarrage et arrêt d'instance.
 - L'état du hub (instances en cours) : volume `hub-state`, à chaque démarrage et retrait.
+- Les personnes invitées (nom, adresse mail validée, fournisseur et identifiant du compte
+  chez lui, invitation utilisée) : volume `hub-state`, `demo-auth.sqlite`, jusqu'à la
+  suppression du compte par l'administrateur.
+- Les navigateurs autorisés (empreinte SHA-256 de leur identifiant, première et dernière
+  utilisation) : même fichier, jusqu'à 30 jours après la fin de leur autorisation.
+- Les invitations (empreinte SHA-256 du code, commentaire, échéance, usages) : même
+  fichier, gardées (historique de l'administrateur).
 - Le certificat HTTPS : volumes `caddy-data` et `caddy-config`, renouvelé par Caddy.
 - L'état de Tor : en mémoire, jusqu'au redémarrage du conteneur.
 
@@ -96,12 +115,15 @@ nomme celle qui manque (`docker compose logs <service>`) :
 - le hub : les versions de ses paquets, ses pages, tous les textes dans chaque fichier
   de textes (le vôtre ou celui de l'image), l'image des instances sur le serveur, et `DEMO_MAX_INSTANCES` ×
   `DEMO_MEM_LIMIT` dans la mémoire du serveur ;
-- l'entrée (Caddy) : les mentions légales, `texts/legal.txt`, écrites.
+- le hub, pour le site privé : `DEMO_COOKIE_SECRET` (64 chiffres hexadécimaux), au moins
+  un fournisseur de connexion, et les limites des invitations et des navigateurs sous leurs
+  plafonds ;
+- l'entrée (Caddy) : les mentions légales, `texts/legal.html` ou `texts/legal.txt`, écrites.
 
 Le hub a un contrôle de santé Docker : `docker compose ps` le montre `unhealthy` quand il
 ne répond pas, ou quand le nettoyeur d'inactivité, le nettoyeur à la demande ou la page
 de session ne tourne pas, ou quand un texte manque. L'entrée (Caddy) aussi : `unhealthy`
-quand `texts/legal.txt` manque ou est vide.
+quand les mentions légales manquent ou sont vides.
 
 ### Manuel
 
@@ -110,7 +132,7 @@ et les commentaires de [`demo.env.example`](demo.env.example).
 
 ### Gestion des données
 
-- Rétention : rien de ce que fait un visiteur ne survit à son instance. Une instance est
+- Rétention : rien de ce que fait un visiteur dans NodusRetis ne survit à son instance. Une instance est
   retirée après `DEMO_MAX_AGE_SECONDS` et le message de fin, ou plus tôt si elle est
   inactive (`DEMO_IDLE_SECONDS`, plus court quand la démo est pleine à
   `DEMO_BUSY_PERCENT`) ; la vérification passe toutes les `DEMO_CULL_EVERY_SECONDS`. Si
@@ -136,6 +158,69 @@ Tirées des réglages, pas encore mesurées :
 - Réseau : le trafic B2 de chaque instance, à travers Tor, plus la page ; dépôts limités
   à `DEMO_MAX_UPLOAD_MB` par fichier.
 
+## Accès sur invitation
+
+Tout le site est fermé, sauf la page d'entrée, `/assets/*` et `/legal-notice`. Une
+personne entre avec une invitation, un fournisseur de connexion et un navigateur autorisé.
+
+### Fournisseurs de connexion
+
+Réglez au moins un fournisseur dans `demo.env`. Chaque fournisseur demande une application
+que vous enregistrez chez lui, avec cette adresse de retour :
+`https://<DEMO_HOST>/hub/oauth_callback` (ou `<DEMO_PUBLIC_URL>/hub/oauth_callback`).
+
+- **Google** : console Google Cloud, « API et services », « Identifiants », un ID client
+  OAuth de type « Application Web », avec l'adresse de retour ci-dessus. Réglages
+  `DEMO_OAUTH_GOOGLE_ID`, `DEMO_OAUTH_GOOGLE_SECRET`. Google donne une adresse validée.
+- **GitHub** : « Settings », « Developer settings », « OAuth Apps », « New OAuth App »,
+  avec l'adresse de retour ci-dessus comme « Authorization callback URL ». Réglages
+  `DEMO_OAUTH_GITHUB_ID`, `DEMO_OAUTH_GITHUB_SECRET`. La démo prend l'adresse principale du
+  compte, si elle est vérifiée.
+- **Apple** : compte Apple Developer, « Certificates, Identifiers & Profiles » : un
+  Services ID avec « Sign in with Apple » et l'adresse de retour ci-dessus, et une clé avec
+  « Sign in with Apple ». Réglages `DEMO_OAUTH_APPLE_ID` (le Services ID),
+  `DEMO_OAUTH_APPLE_TEAM` (l'ID d'équipe), `DEMO_OAUTH_APPLE_KEY_ID`, `DEMO_OAUTH_APPLE_KEY`
+  (le fichier `.p8` en base64 sur une ligne : `base64 -w0 AuthKey_XXX.p8`). Apple donne le
+  nom seulement à la première connexion, et l'adresse peut être une adresse relais
+  d'Apple.
+
+Les secrets de `demo.env` restent dans ce fichier (0600). La démo ne garde aucun jeton
+d'un fournisseur.
+
+### Invitations et comptes
+
+Commandes, sur le serveur, dans le dossier de `compose.yaml` :
+
+```sh
+docker compose --env-file ~/.config/nodusretis-demo/demo.env exec hub demo-admin invite "commentaire" [jours]
+docker compose --env-file ~/.config/nodusretis-demo/demo.env exec hub demo-admin link "commentaire" [jours] [usages]
+docker compose --env-file ~/.config/nodusretis-demo/demo.env exec hub demo-admin invitations
+docker compose --env-file ~/.config/nodusretis-demo/demo.env exec hub demo-admin accounts
+docker compose --env-file ~/.config/nodusretis-demo/demo.env exec hub demo-admin accounts --name <compte> "nom"
+docker compose --env-file ~/.config/nodusretis-demo/demo.env exec hub demo-admin revoke invitation <n>
+docker compose --env-file ~/.config/nodusretis-demo/demo.env exec hub demo-admin revoke browser <n>
+docker compose --env-file ~/.config/nodusretis-demo/demo.env exec hub demo-admin remove <compte>
+docker compose --env-file ~/.config/nodusretis-demo/demo.env exec hub demo-admin remove --invitation <n>
+```
+
+- `invite` donne un lien à usage unique (`DEMO_INVITE_DAYS`, 7 jours par défaut, 30 au
+  plus).
+- `link` donne un lien à usages comptés (`DEMO_LINK_DAYS`, 30 jours, 365 au plus ;
+  `DEMO_LINK_USES`, 10 usages, 100 au plus).
+- `revoke browser` met fin à l'autorisation d'un navigateur et arrête l'instance du compte
+  en quelques secondes. Les autres navigateurs du compte restent autorisés.
+- `remove` supprime le compte, ses navigateurs et son instance. `remove --invitation`
+  supprime tous les comptes créés par une invitation ou un lien.
+- Aucune liste ne montre un code : la démo n'en garde que l'empreinte SHA-256.
+
+Un navigateur autorisé entre sans nouvelle connexion jusqu'à `DEMO_BROWSER_IDLE_DAYS` (90)
+jours sans usage, `DEMO_BROWSER_MAX_DAYS` (365) jours après son autorisation, ou une
+révocation. Un compte a au plus `DEMO_BROWSERS_PER_ACCOUNT` (5) navigateurs. Un nouveau
+navigateur d'un compte connu demande seulement la connexion
+(`DEMO_NEW_BROWSER_NEEDS_INVITATION=no`) ou une nouvelle invitation (`yes`). Le cookie d'un
+navigateur autorisé suffit pour entrer : un cookie copié entre aussi, jusqu'à une
+révocation.
+
 ## L'installer
 
 La démonstration fonctionne sur serveurs Linux amd64 ou arm64 (Raspberry Pi par exemple).
@@ -150,6 +235,11 @@ curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/demo/in
 bash install.sh --host demo.nodusretis.org --contact abuse@nodusretis.org
 ```
 
+Avant, écrivez vos mentions légales (`~/.config/nodusretis-demo/texts/legal.html` ou
+`legal.txt`) et réglez au moins un fournisseur de connexion dans
+`~/.config/nodusretis-demo/demo.env` (voir « Accès sur invitation »). Le script crée
+`DEMO_COOKIE_SECRET` une fois.
+
 La démo s'ouvre ensuite à l'adresse https://demo.nodusretis.org/.
 
 Pour mettre la démo à jour, relancez simplement `bash install.sh`. Les textes montrés
@@ -161,6 +251,24 @@ sont gardés à chaque mise à jour.
 À chaque mise à jour, le `compose.yaml` de la démo est remplacé par celui de la nouvelle
 version (dans la nouvelle image du hub, `/srv/demo/compose.yaml`) ; votre `demo.env` et
 vos textes sont gardés. Ce qu'il faut changer en plus, par version :
+
+Images de décembre 2026, troisième mise à jour (site privé, accès sur invitation) :
+
+- Obligatoire : `DEMO_COOKIE_SECRET` dans `demo.env`, 64 chiffres hexadécimaux
+  (`openssl rand -hex 32`). Sans lui, le hub ne démarre pas et le dit.
+- Obligatoire : au moins un fournisseur de connexion dans `demo.env` (voir « Accès sur
+  invitation »). Sans lui, le hub ne démarre pas et le dit.
+- Obligatoire si vous avez vos propres textes : les lignes `login_title`, `login_text`,
+  `login_with`, `home_label`, `refused_title`, `invite_invalid`, `refused_invitation`,
+  `refused_mail`, `refused_browsers`, `refused_generic` dans chacun de vos fichiers
+  (`fr.txt`, `en.txt`). Copiez-les des fichiers de l'image (`/srv/jupyterhub/texts/`).
+- Facultatif : les mentions légales en page web, `legal.html` à côté de `legal.txt` (elle
+  passe en premier). La page d'entrée est dans l'image : elle dit que le site est privé.
+- Nouveaux réglages, avec leur valeur par défaut : `DEMO_PUBLIC_URL`, `DEMO_INVITE_DAYS`,
+  `DEMO_LINK_DAYS`, `DEMO_LINK_USES`, `DEMO_BROWSER_IDLE_DAYS`, `DEMO_BROWSER_MAX_DAYS`,
+  `DEMO_BROWSERS_PER_ACCOUNT`, `DEMO_NEW_BROWSER_NEEDS_INVITATION`.
+- Les comptes des visiteurs d'avant restent dans la base du hub. Ils ne peuvent pas se
+  connecter : aucune identité de fournisseur ne leur est attachée.
 
 Images de décembre 2026, deuxième mise à jour (jingle, lien d'installation, ligne
 « patientez », 15 minutes) :
@@ -220,13 +328,16 @@ docker run --rm "$hub" cat /srv/demo/demo.env.example > demo.env
 mkdir -p texts
 docker run --rm "$hub" cat /srv/demo/texts/fr.txt > texts/fr.txt
 docker run --rm "$hub" cat /srv/demo/texts/en.txt > texts/en.txt
-nano texts/legal.txt   # vos mentions légales (éditeur, hébergeur…), montrées à /legal-notice
+nano texts/legal.html  # vos mentions légales (ou legal.txt), montrées à /legal-notice
 chmod 600 demo.env
 sed -i -e "s|^DEMO_VERSION=.*|DEMO_VERSION=$v|" \
   -e "s|^DEMO_HOST=.*|DEMO_HOST=demo.votredomaine.fr|" \
   -e "s|^DEMO_REPORT_CONTACT=.*|DEMO_REPORT_CONTACT=abuse@votredomaine.fr|" \
   -e "s|^DEMO_ENV_FILE=.*|DEMO_ENV_FILE=$PWD/demo.env|" \
   -e "s|^DOCKER_SOCK=.*|DOCKER_SOCK=/run/user/$(id -u)/docker.sock|" demo.env
+# La clé qui signe les cookies, faite une fois (64 chiffres hexadécimaux).
+sed -i "s|^DEMO_COOKIE_SECRET=.*|DEMO_COOKIE_SECRET=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')|" demo.env
+nano demo.env   # au moins un fournisseur de connexion : voir « Accès sur invitation »
 
 # Démarrage
 docker compose --env-file demo.env up -d

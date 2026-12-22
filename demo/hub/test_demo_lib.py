@@ -170,8 +170,13 @@ class Session(unittest.TestCase):
 
 
 class CaddyStart(unittest.TestCase):
-    def start(self, legal):
-        env = dict(os.environ, DEMO_LEGAL_FILE=legal)
+    def start(self, directory):
+        # A stand-in for caddy: the test checks only what comes before it.
+        bin_dir = os.path.join(directory, "bin")
+        os.makedirs(bin_dir, exist_ok=True)
+        write(os.path.join(bin_dir, "caddy"), "#!/bin/sh\necho caddy started\n")
+        os.chmod(os.path.join(bin_dir, "caddy"), 0o755)
+        env = dict(os.environ, DEMO_LEGAL_DIR=directory, PATH=bin_dir + ":" + os.environ["PATH"])
         return subprocess.run(
             ["sh", os.path.join(DEMO, "caddy-start.sh")], env=env, capture_output=True, text=True
         )
@@ -179,13 +184,21 @@ class CaddyStart(unittest.TestCase):
     def test_refuses_without_legal_notice(self):
         with tempfile.TemporaryDirectory() as d:
             for content in (None, ""):
-                legal = os.path.join(d, "legal.txt")
-                if content is not None:
-                    write(legal, content)
-                run = self.start(legal)
+                for name in ("legal.txt", "legal.html"):
+                    path = os.path.join(d, name)
+                    if content is not None:
+                        write(path, content)
+                run = self.start(d)
                 self.assertEqual(run.returncode, 1)
                 self.assertIn("caddy does not start", run.stderr)
-                self.assertIn("legal.txt", run.stderr)
+                self.assertIn("legal.html", run.stderr)
+
+    def test_accepts_a_web_page(self):
+        with tempfile.TemporaryDirectory() as d:
+            write(os.path.join(d, "legal.html"), "<p>notice</p>")
+            run = self.start(d)
+            self.assertEqual(run.returncode, 0)
+            self.assertIn("caddy started", run.stdout)
 
 
 if __name__ == "__main__":

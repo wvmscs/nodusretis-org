@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""JupyterHub of the NodusRetis public demo.
+"""JupyterHub of the NodusRetis demo, a private site: access by invitation.
 
 Every value comes from the environment (the server's demo.env, see
 demo/demo.env.example): limits, delays, relays, names. Nothing is written here.
@@ -16,7 +16,9 @@ import sys
 import docker
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import demo_lib  # noqa: E402 (beside this file)
+import demo_admin  # noqa: E402 (beside this file)
+import demo_auth  # noqa: E402
+import demo_lib  # noqa: E402
 
 c = get_config()  # noqa: F821 (given by JupyterHub)
 
@@ -28,11 +30,34 @@ def env(name, default=None):
     return value
 
 
-# Visitors: a temporary account at the first visit, kept by the hub's cookie.
-c.JupyterHub.authenticator_class = "tmp"
-# Every visitor may use the hub: since JupyterHub 5, an authenticator lets no one in
-# unless it is told so, and tmpauthenticator does not say it.
+# A private site: an account only by invitation, with a sign-in provider (demo_auth.py).
+# Every account the authenticator makes may use the hub: the invitation is the check.
+c.JupyterHub.authenticator_class = demo_auth.DemoAuthenticator
 c.Authenticator.allow_all = True
+c.Authenticator.enable_auth_state = False
+# The browser of each request is checked (refresh_user): at most 1 s between two checks
+# of an account, and before each start of an instance.
+c.Authenticator.auth_refresh_age = 1
+c.Authenticator.refresh_pre_spawn = True
+# The key that signs the hub's cookies and the demo's (demo-invitation, demo-browser):
+# from demo.env only. Changing it ends every cookie: each browser signs in again.
+cookie_secret = env("DEMO_COOKIE_SECRET", "")
+try:
+    c.JupyterHub.cookie_secret = bytes.fromhex(cookie_secret)
+except ValueError:
+    raise demo_lib.StartRefused("DEMO_COOKIE_SECRET is not hexadecimal") from None
+if len(c.JupyterHub.cookie_secret) < 32:
+    raise demo_lib.StartRefused(
+        "DEMO_COOKIE_SECRET is missing or too short: 64 hexadecimal digits (openssl rand -hex 32)"
+    )
+demo_auth.hide_codes_in_logs()
+providers = demo_auth.providers_from_env()
+if not providers:
+    raise demo_lib.StartRefused(
+        "no sign-in provider in demo.env (DEMO_OAUTH_GOOGLE_*, DEMO_OAUTH_GITHUB_*, DEMO_OAUTH_APPLE_*)"
+    )
+c.DemoAuthenticator.providers = providers
+c.DemoAuthenticator.public_url = demo_admin.public_url()
 # Where the hub listens: the administrator's choice (DEMO_HUB_BIND_URL, DEMO_HUB_IP);
 # by default every interface of the container, IPv6 first when the network has it
 # (an empty host). B2 never imposes one address.
@@ -47,10 +72,15 @@ demo_lib.check_template([templates], "429.html")
 # texts shipped in this image.
 texts_dir = env("DEMO_TEXTS_DIR", "/srv/demo-texts")
 demo_lib.check_texts(texts_dir)
+c.DemoAuthenticator.texts_dir = texts_dir
+auth_db = env("DEMO_AUTH_DB", "/srv/jupyterhub/state/demo-auth.sqlite")
+try:
+    c.DemoAuthenticator.store = demo_auth.demo_store.Store(auth_db, demo_admin.limits_from_env())
+except ValueError as e:
+    raise demo_lib.StartRefused(f"demo.env: {e}") from None
 for package, version in (
     ("jupyterhub", "5.3.0"),
     ("dockerspawner", "14.0.0"),
-    ("jupyterhub-tmpauthenticator", "1.0.0"),
     ("jupyterhub-idle-culler", "2.0.0"),
 ):
     demo_lib.check_package(package, version, importlib.metadata.version)
@@ -123,6 +153,8 @@ max_age = int(env("DEMO_MAX_AGE_SECONDS", "900"))
 cull_every = int(env("DEMO_CULL_EVERY_SECONDS", "30"))
 c.DockerSpawner.environment["DEMO_LIFETIME_SECONDS"] = str(max_age + 2 * cull_every)
 
+# The idle culler stops instances only: an account stays until the administrator
+# removes it (demo_admin.py).
 # Each visitor first comes to the session page (a service, below), which shows the
 # instance and the end of the demo.
 c.JupyterHub.default_url = "/services/session/"
@@ -144,20 +176,29 @@ c.JupyterHub.tornado_settings = {
 metrics_listen = os.environ.get("DEMO_B2_METRICS_LISTEN", "")
 metrics_targets = env("DEMO_METRICS_TARGETS", "/run/demo-targets/instances.json")
 instance_targets = {}
+
+
+def start_visit(spawner):
+    """A new instance only for a visit asked from « Enter » (P20); the request is used."""
+    store = c.DemoAuthenticator.store
+    if not store.visit_requested(spawner.user.name, take=True):
+        raise demo_auth.web.HTTPError(403, "A new visit starts from the home page (Enter).")
+    spawner.log.info("demo: visit of %s starts", spawner.user.name)
+    if metrics_listen:
+        instance_targets[f"{spawner.object_name}:{metrics_port}"] = demo_lib.session_label()
+        demo_lib.write_targets(metrics_targets, instance_targets)
+
+
+c.Spawner.pre_spawn_hook = start_visit
 if metrics_listen:
     c.DockerSpawner.environment["B2_METRICS_LISTEN"] = metrics_listen
     metrics_port = metrics_listen.rsplit(":", 1)[-1]
     demo_lib.write_targets(metrics_targets, instance_targets)
 
-    def add_target(spawner):
-        instance_targets[f"{spawner.object_name}:{metrics_port}"] = demo_lib.session_label()
-        demo_lib.write_targets(metrics_targets, instance_targets)
-
     def remove_target(spawner):
         instance_targets.pop(f"{spawner.object_name}:{metrics_port}", None)
         demo_lib.write_targets(metrics_targets, instance_targets)
 
-    c.Spawner.pre_spawn_hook = add_target
     c.Spawner.post_stop_hook = remove_target
 
 # Lifetime: removed DEMO_MAX_AGE_SECONDS after it started, used or not (the demo's time
@@ -187,7 +228,6 @@ c.JupyterHub.services = [
             f"--timeout={env('DEMO_IDLE_SECONDS', '7200')}",
             f"--max-age={max_age + cull_every}",
             f"--cull-every={cull_every}",
-            "--cull-users=True",
         ],
     },
     {
@@ -211,6 +251,7 @@ c.JupyterHub.services = [
         "environment": {
             "DEMO_TEXTS_DIR": texts_dir,
             "DEMO_MAX_AGE_SECONDS": str(max_age),
+            "DEMO_AUTH_DB": auth_db,
         },
     },
 ]

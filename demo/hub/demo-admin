@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The administrator's command of the private demo (demo_admin.py):
+#   docker compose exec hub demo-admin <command>
+exec python3 /srv/jupyterhub/demo_admin.py "$@"
