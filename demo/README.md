@@ -41,7 +41,8 @@ What the demo does not show:
   « demo full » page.
 - **While the instance starts**, the page plays the NodusRetis jingle once in full, then
   in a loop until the instance is there. An error stops it at once (« demo full », a failed
-  start). When the
+  start). Under the jingle, a link opens the release page, to install NodusRetis
+  (`end_install_label`, `end_install_url` of the texts). When the
   browser refuses a sound the visitor has not asked for (Safari by default), the jingle
   plays without sound, with a button to turn the sound on.
 - **The end of the visit**: 30 seconds before the end, the page warns the visitor. At the

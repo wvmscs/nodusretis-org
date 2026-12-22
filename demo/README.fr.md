@@ -41,7 +41,8 @@ Ce que la démo ne montre pas :
   visiteur voit une page « démo pleine ».
 - **Pendant le démarrage de l'instance**, la page joue le jingle de NodusRetis une fois en
   entier, puis en boucle jusqu'à ce que l'instance soit prête. Une erreur l'arrête tout de
-  suite (« démo pleine », démarrage en échec).
+  suite (« démo pleine », démarrage en échec). Sous le jingle, un lien ouvre la page de la
+  release, pour installer NodusRetis (`end_install_label`, `end_install_url` des textes).
   Quand le navigateur refuse un son que le visiteur n'a pas demandé (Safari par défaut), le
   jingle est joué sans son, avec un bouton pour activer le son.
 - **La fin de la visite** : 30 secondes avant la fin, la page prévient le visiteur. À la

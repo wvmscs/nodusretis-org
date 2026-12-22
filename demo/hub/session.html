@@ -14,7 +14,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   #warning { position: fixed; top: 0; left: 0; right: 0; padding: .7rem 1rem; text-align: center;
              font-weight: 600; background: #f9eeda; color: #5c3b00; }
   #end { max-width: 36rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
-  #end a { display: inline-block; padding: .7rem 1.4rem; border-radius: .5rem; background: #2f5bd3;
+  #end a, #starting a { display: inline-block; padding: .7rem 1.4rem; border-radius: .5rem; background: #2f5bd3;
            color: #fff; text-decoration: none; font-weight: 600; }
   #starting { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
               justify-content: center; gap: 1rem; background: #0b1530; }
@@ -32,6 +32,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 <div id="starting">
   <video id="jingle" src="./jingle.mp4" playsinline preload="auto"></video>
   <button id="sound" type="button" aria-label="Sound" hidden>🔊</button>
+  <!-- The page of the release, to install NodusRetis: opened in a new tab, so that the visit
+       goes on. -->
+  <a id="starting-install" target="_blank" rel="noopener"></a>
 </div>
 <main id="end" hidden>
   <h1 id="end-title"></h1>
@@ -50,6 +53,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
   const install = document.getElementById("end-install");
   install.textContent = texts.end_install_label;
   install.href = texts.end_install_url;
+  const startingInstall = document.getElementById("starting-install");
+  startingInstall.textContent = texts.end_install_label;
+  startingInstall.href = texts.end_install_url;
   let started = false;
   // The jingle plays once in full, then in a loop until the visitor's instance is there.
   // The instance shows only at the end of the first play, or at once when the instance is
