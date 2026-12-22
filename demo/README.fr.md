@@ -259,7 +259,7 @@ Images de décembre 2026, cinquième mise à jour (la fin d'une visite libère t
   les messages privés pas encore remis, retire ses favoris, refuse ses conversations
   privées (le correspondant est prévenu). Puis le nœud est effacé, et ses listes de
   relais privés sont retirées. Les messages déjà envoyés restent. Avant de partir, elle
-  écrit un dernier message dans chacun de ses canaux : `DEMO_LEAVE_TEXT` (nouveau réglage,
+  écrit un dernier message dans chacun de ses canaux, sauf les canaux géohash publics (`geo:`) : `DEMO_LEAVE_TEXT` (nouveau réglage,
   « a quitté la session » par défaut ; vide : pas de message).
 - Une fin dure au plus `DEMO_END_SECONDS` (nouveau réglage, 120 par défaut, 140 au plus).
   Dans `compose.yaml`, le hub a `stop_grace_period: 150s`, pour que Tor tourne jusqu'à

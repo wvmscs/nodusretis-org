@@ -115,12 +115,14 @@ log "inventory: ${#servers[@]} server(s), ${#channels[@]} channel(s)," \
   "${#favourites[@]} favourite(s), ${#privates[@]} private conversation(s)"
 
 # 2. Release. First a last message in each channel (DEMO_LEAVE_TEXT, empty: none), so
-# that the others see the visitor go. A server's last admin cannot leave it: it deletes
-# it.
+# that the others see the visitor go. Not in the public geohash channels (geo:): their
+# users do not announce an arrival or a departure. A server's last admin cannot leave
+# it: it deletes it.
 failed=0
 text="${DEMO_LEAVE_TEXT-a quitté la session}"
 if [[ -n "$text" ]]; then
   for ch in "${channels[@]}" "${said[@]}"; do
+    [[ "${ch#\#}" == geo:* ]] && continue
     b2 send "$ch" "$text" >/dev/null 2>&1 || true
   done
 fi

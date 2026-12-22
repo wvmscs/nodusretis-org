@@ -271,7 +271,7 @@ class InstanceEnd(unittest.TestCase):
                 ' {"conversation": "srv:s1/d", "reserved": true, "members": ["k1"]}]},'
                 ' {"id": "mine"}]',
                 "B2_FAKE_LAST_ADMIN": "mine",
-                "B2_FAKE_CHANNELS": '[{"name": "#general"}, {"name": "srv:s1/c"}]',
+                "B2_FAKE_CHANNELS": '[{"name": "#general"}, {"name": "#geo:u0"}, {"name": "srv:s1/c"}]',
                 "B2_FAKE_CONTACTS": '[{"fingerprint": "aa", "favourite": true},'
                 ' {"fingerprint": "bb", "favourite": false}]',
                 "B2_FAKE_CONVERSATIONS": '[{"type": "private", "id": "cc"},'
@@ -290,6 +290,7 @@ class InstanceEnd(unittest.TestCase):
                 "server leave mine",
                 "server delete mine",
                 "leave #general",
+                "leave #geo:u0",
                 "abandon --all",
                 "favourite aa --off",
                 "refuse cc",
@@ -297,7 +298,7 @@ class InstanceEnd(unittest.TestCase):
             ],
         )
         self.assertIn("server join nodusretis://server?id=s1&k=x", orders)
-        self.assertIn("inventory: 2 server(s), 1 channel(s), 1 favourite(s)", err)
+        self.assertIn("inventory: 2 server(s), 2 channel(s), 1 favourite(s)", err)
         self.assertIn("node wiped", err)
 
     def test_end_of_lifetime(self):
