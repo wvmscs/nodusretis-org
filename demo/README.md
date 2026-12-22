@@ -238,7 +238,9 @@ Images of December 2026, fifth update (the end of a visit releases everything):
   deletes a server of which it is the last admin) and its channels, abandons the private
   messages not delivered, removes its favourites, refuses its private conversations (the
   correspondent is told). Then the node is wiped, and its lists of private relays are
-  withdrawn. The messages already sent stay.
+  withdrawn. The messages already sent stay. Before it leaves, it writes a last message
+  in each of its channels: `DEMO_LEAVE_TEXT` (new setting, « a quitté la session » by
+  default; empty: no message).
 - An end takes up to `DEMO_END_SECONDS` (new setting, 120 by default, 140 at most). In
   `compose.yaml`, the hub has `stop_grace_period: 150s`, so that Tor runs until every
   instance has ended.

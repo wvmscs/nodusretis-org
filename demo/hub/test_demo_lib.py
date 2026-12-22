@@ -264,7 +264,12 @@ class InstanceEnd(unittest.TestCase):
     def test_release_then_wipe_on_docker_stop(self):
         code, orders, err, _ = self.run_end(
             {
-                "B2_FAKE_SERVERS": '[{"id": "s1"}, {"id": "mine"}]',
+                "B2_FAKE_SERVERS": '[{"id": "s1", "me": "k1", "channels": ['
+                '{"conversation": "srv:s1/a"},'
+                ' {"conversation": "srv:s1/b", "announce": true},'
+                ' {"conversation": "srv:s1/c", "reserved": true, "members": ["k2"]},'
+                ' {"conversation": "srv:s1/d", "reserved": true, "members": ["k1"]}]},'
+                ' {"id": "mine"}]',
                 "B2_FAKE_LAST_ADMIN": "mine",
                 "B2_FAKE_CHANNELS": '[{"name": "#general"}, {"name": "srv:s1/c"}]',
                 "B2_FAKE_CONTACTS": '[{"fingerprint": "aa", "favourite": true},'
@@ -278,6 +283,9 @@ class InstanceEnd(unittest.TestCase):
         self.assertEqual(
             released,
             [
+                "send #general a quitté la session",
+                "send srv:s1/a a quitté la session",
+                "send srv:s1/d a quitté la session",
                 "server leave s1",
                 "server leave mine",
                 "server delete mine",

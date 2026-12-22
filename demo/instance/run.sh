@@ -79,7 +79,7 @@ if ! b2 status >/dev/null 2>&1; then
 fi
 
 # 1. Inventory. Python reads b2's JSON (python3 is in the image).
-list() { # list <servers|channels|favourites|private> <b2 arguments...>: one per line
+list() { # list <servers|said|channels|favourites|private> <b2 arguments...>: one per line
   local what="$1"
   shift
   b2 --json "$@" 2>/dev/null | python3 -c '
@@ -92,6 +92,12 @@ except ValueError:
 for item in data or []:
     if what == "servers":
         print(item["id"])
+    elif what == "said":  # the channels of a server where the visitor may write
+        for ch in item.get("channels", []):
+            if not ch.get("announce") and (
+                not ch.get("reserved") or item.get("me") in ch.get("members", [])
+            ):
+                print(ch["conversation"])
     elif what == "channels" and not item["name"].startswith("srv:"):
         print(item["name"])
     elif what == "favourites" and item.get("favourite"):
@@ -102,13 +108,22 @@ for item in data or []:
 }
 mapfile -t servers < <(list servers server list)
 mapfile -t channels < <(list channels channels)
+mapfile -t said < <(list said server list)
 mapfile -t favourites < <(list favourites contacts)
 mapfile -t privates < <(list private conversations)
 log "inventory: ${#servers[@]} server(s), ${#channels[@]} channel(s)," \
   "${#favourites[@]} favourite(s), ${#privates[@]} private conversation(s)"
 
-# 2. Release. A server's last admin cannot leave it: it deletes it.
+# 2. Release. First a last message in each channel (DEMO_LEAVE_TEXT, empty: none), so
+# that the others see the visitor go. A server's last admin cannot leave it: it deletes
+# it.
 failed=0
+text="${DEMO_LEAVE_TEXT-a quitté la session}"
+if [[ -n "$text" ]]; then
+  for ch in "${channels[@]}" "${said[@]}"; do
+    b2 send "$ch" "$text" >/dev/null 2>&1 || true
+  done
+fi
 for s in "${servers[@]}"; do
   b2 server leave "$s" >/dev/null 2>&1 || b2 server delete "$s" >/dev/null 2>&1 \
     || failed=$((failed + 1))
@@ -128,7 +143,7 @@ log "released; ${failed} order(s) refused by the node"
 # 3. The leaves, removals and refusals go out one after the other, through Tor: wait for
 # them, within the limit (the wipe needs about 5 s). Nothing to send: no wait.
 wait_s=$leave_seconds
-((${#servers[@]} + ${#favourites[@]} + ${#privates[@]} > 0)) || wait_s=0
+((${#servers[@]} + ${#channels[@]} + ${#favourites[@]} + ${#privates[@]} > 0)) || wait_s=0
 max_wait=$(($(left) - 5))
 ((wait_s > max_wait)) && wait_s=$max_wait
 ((wait_s > 0)) && sleep "$wait_s"

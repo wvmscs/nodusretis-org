@@ -138,6 +138,7 @@ passed = [
     "DEMO_SEND_INTERVAL_MS",
     "DEMO_MAX_UPLOAD_MB",
     "DEMO_NICKNAME",
+    "DEMO_LEAVE_TEXT",
     "DEMO_PROXY_IP",
     "DEMO_WEB_LISTEN",
 ]
