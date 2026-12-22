@@ -11,6 +11,13 @@
 # that architecture runs: every RUN step runs on the build machine ($BUILDPLATFORM) and
 # fetches the target's files (b2, Python wheels), which are only copied into the image.
 # So no QEMU is needed.
+#
+# B2_SOURCE=built: `b2` and the web page come instead from a folder built beforehand from
+# NodusRetis's sources (not a release, not signed), given as the build context `b2build`:
+#   docker buildx build -f demo/Dockerfile --target instance --build-arg B2_SOURCE=built \
+#     --build-context b2build=<folder> .
+# The folder holds b2-linux-amd64, b2-linux-arm64 (as needed) and page/ (with index.html).
+ARG B2_SOURCE=release
 
 # --- The release, checked and unpacked.
 FROM --platform=$BUILDPLATFORM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS release
@@ -48,6 +55,21 @@ RUN set -eu; \
     test -f /release/page/index.html; \
     rm -rf payload NodusRetis-linux.sh
 
+# --- Or `b2` and the page built from the sources (B2_SOURCE=built), for the target.
+FROM --platform=$BUILDPLATFORM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS built
+ARG TARGETARCH
+COPY --from=b2build / /in/
+RUN set -eu; \
+    test -x "/in/b2-linux-${TARGETARCH}" || { echo "no b2-linux-${TARGETARCH} in b2build" >&2; exit 1; }; \
+    test -f /in/page/index.html || { echo "no page/index.html in b2build" >&2; exit 1; }; \
+    mkdir /release; \
+    install -m 0755 "/in/b2-linux-${TARGETARCH}" /release/b2; \
+    cp -r /in/page /release/page; \
+    rm -rf /in
+
+# --- The b2 and page of the images: the release's, or the built ones.
+FROM ${B2_SOURCE} AS b2
+
 # --- Python packages of an instance, for the target architecture: pip of the build
 # machine fetches the target's wheels (--platform), nothing of the target runs. Every
 # package at a fixed version: demo/instance/requirements.txt (jupyterhub as the hub's).
@@ -71,8 +93,8 @@ FROM instance-base AS instance
 COPY --from=instance-py /py/lib/ /usr/local/lib/python3.13/site-packages/
 COPY --from=instance-py /py/bin/ /usr/local/bin/
 COPY --from=instance-py /accounts/ /
-COPY --from=release /release/b2 /opt/b2/b2
-COPY --from=release /release/page /opt/b2/page
+COPY --from=b2 /release/b2 /opt/b2/b2
+COPY --from=b2 /release/page /opt/b2/page
 COPY demo/instance/start.sh /opt/b2/start.sh
 ENV PATH="/opt/b2:${PATH}" \
     B2_HOME=/data/b2
@@ -90,7 +112,7 @@ CMD ["sh", "-c", "exec timeout \"${DEMO_LIFETIME_SECONDS:?given by the hub}\" jh
 # --- The HTTPS entrance: the entrance page, the hub, and the page's files (/assets/...,
 # the same for every instance, asked from the site's root by the published page).
 FROM docker.io/library/caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b AS caddy
-COPY --from=release /release/page /srv/page
+COPY --from=b2 /release/page /srv/page
 COPY demo/Caddyfile /etc/caddy/Caddyfile
 COPY demo/entrance /srv/entrance
 COPY demo/caddy-start.sh /usr/local/bin/caddy-start
