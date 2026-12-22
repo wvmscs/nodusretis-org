@@ -252,6 +252,14 @@ sont gardés à chaque mise à jour.
 version (dans la nouvelle image du hub, `/srv/demo/compose.yaml`) ; votre `demo.env` et
 vos textes sont gardés. Ce qu'il faut changer en plus, par version :
 
+Images de décembre 2026, quatrième mise à jour (un serveur pour chaque instance) :
+
+- Facultatif : `B2_CHANNELS` prend aussi le lien d'invitation d'un serveur
+  (`nodusretis://server?…`). Chaque instance entre dans le serveur à son démarrage et le
+  quitte à sa fin.
+- Nouveau réglage, avec sa valeur par défaut : `DEMO_LEAVE_SECONDS` (3), le temps dont
+  l'instance dispose, à sa fin, pour envoyer son départ de chaque serveur.
+
 Images de décembre 2026, troisième mise à jour (site privé, accès sur invitation) :
 
 - Obligatoire : `DEMO_COOKIE_SECRET` dans `demo.env`, 64 chiffres hexadécimaux

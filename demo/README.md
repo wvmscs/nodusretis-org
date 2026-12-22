@@ -232,6 +232,14 @@ At each update, the demo's `compose.yaml` is replaced by the new version's (in t
 hub image, at `/srv/demo/compose.yaml`); your `demo.env` and your texts are kept. What
 else to change, by version:
 
+Images of December 2026, fourth update (a server for every instance):
+
+- Optional: `B2_CHANNELS` also takes a server's invitation link
+  (`nodusretis://server?…`). Each instance enters the server at its start and leaves it at
+  its end.
+- New setting, with its default value: `DEMO_LEAVE_SECONDS` (3), the time the instance
+  has, at its end, to send its leave of each server.
+
 Images of December 2026, third update (private site, access by invitation):
 
 - Required: `DEMO_COOKIE_SECRET` in `demo.env`, 64 hexadecimal digits

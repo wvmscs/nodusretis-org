@@ -58,7 +58,7 @@ principaux :
 - `DEMO_MAX_AGE_SECONDS`: Durée d'une visite.
 - `DEMO_IDLE_SECONDS`, `DEMO_CULL_EVERY_SECONDS`: Inactivité avant une suppression, et fréquence du contrôle.
 - `DEMO_B2_METRICS_LISTEN`, `DEMO_HUB_METRICS_TOKEN`: Métriques des instances et du hub. Vide : aucune.
-- `B2_NOSTR_RELAYS`, `B2_CHANNELS`: Relais et premiers canaux de chaque instance.
+- `B2_NOSTR_RELAYS`, `B2_CHANNELS`: Relais et premiers canaux de chaque instance (un serveur : son lien d'invitation, `nodusretis://server?…`).
 - `DEMO_COOKIE_SECRET`: Clé qui signe les cookies, 64 chiffres hexadécimaux. Obligatoire.
 - `DEMO_OAUTH_GOOGLE_*`, `DEMO_OAUTH_GITHUB_*`, `DEMO_OAUTH_APPLE_*`: Fournisseurs de connexion. Un au moins.
 - `DEMO_INVITE_DAYS`, `DEMO_LINK_DAYS`, `DEMO_LINK_USES`: Invitations.
