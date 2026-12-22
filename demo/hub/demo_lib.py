@@ -15,6 +15,7 @@ import tempfile
 
 # The names every texts file must have (demo/texts/<language>.txt).
 TEXT_NAMES = (
+    "starting_text",
     "warning",
     "end_title",
     "end_text",
