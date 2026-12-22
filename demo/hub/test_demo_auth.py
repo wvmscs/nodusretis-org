@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests of demo_auth.py that need no provider and no hub running (JupyterHub installed):
 python3 -m unittest test_demo_auth (in demo/hub)."""
+import asyncio
 import base64
 import json
 import unittest
+from types import SimpleNamespace
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -71,16 +73,40 @@ class Logs(unittest.TestCase):
 
 
 class Refresh(unittest.TestCase):
-    def test_only_the_session_page_token_without_browser_cookie(self):
-        import asyncio
-        from types import SimpleNamespace
+    """One test per line of the truth table of token requests without browser cookie."""
 
-        user = SimpleNamespace(name="a1")
-        for client, expected in (("service-session", True), ("jupyterhub", False), (None, False)):
-            token = SimpleNamespace(oauth_client_id=client)
-            handler = SimpleNamespace(_token_authenticated=True, get_token=lambda t=token: t)
-            ok = asyncio.run(demo_auth.DemoAuthenticator.refresh_user(None, user, handler))
-            self.assertEqual(ok, expected, client)
+    def user(self, server_token="srv-token"):
+        return SimpleNamespace(name="a1", spawners={"": SimpleNamespace(api_token=server_token)})
+
+    def check(self, client, plain, expected, user=None):
+        token = SimpleNamespace(oauth_client_id=client)
+        handler = SimpleNamespace(_token_authenticated=True, get_token=lambda: token, get_auth_token=lambda: plain)
+        ok = asyncio.run(demo_auth.DemoAuthenticator.refresh_user(None, user or self.user(), handler))
+        self.assertEqual(ok, expected, (client, plain))
+
+    def test_session_page_token_accepted(self):
+        self.check("service-session", "t1", True)
+
+    def test_own_instance_token_accepted(self):
+        self.check("jupyterhub-user-a1", "t2", True)
+
+    def test_other_users_instance_token_refused(self):
+        self.check("jupyterhub-user-b2", "t3", False)
+
+    def test_running_instance_api_token_accepted(self):
+        self.check("jupyterhub", "srv-token", True)
+
+    def test_token_made_through_the_api_refused(self):
+        self.check("jupyterhub", "made-by-visitor", False)
+
+    def test_token_without_client_refused(self):
+        self.check(None, "t4", False)
+
+    def test_no_running_instance_refuses_api_token(self):
+        self.check("jupyterhub", "srv-token", False, user=self.user(server_token=None))
+
+    def test_no_handler_accepted(self):
+        self.assertTrue(asyncio.run(demo_auth.DemoAuthenticator.refresh_user(None, self.user(), None)))
 
 
 class Claims(unittest.TestCase):

@@ -24,6 +24,7 @@ once, to read the identity, and never kept.
 """
 import base64
 import hashlib
+import hmac
 import html
 import json
 import os
@@ -483,6 +484,27 @@ class EnterHandler(DemoHandler):
 SESSION_CLIENT = "service-session"
 
 
+def token_accepted(user, orm_token, plain):
+    """A request of `user` with a token, without the browser's cookie.
+
+    Accepted: the token of the session page (OAuth client service-session) and the
+    token of the user's own instance (OAuth client jupyterhub-user-<name>): both were
+    given through OAuth to a browser that passed the browser check. Accepted too: the
+    API token the hub gave to the user's running instance (its activity). Refused:
+    every other token, such as one a visitor made through the API (its client is
+    jupyterhub, and its note is free): it would let in a browser without the check.
+    A revocation removes the account's tokens.
+    """
+    if orm_token is None:
+        return False
+    client = orm_token.oauth_client_id
+    if client in (SESSION_CLIENT, "jupyterhub-user-" + urllib.parse.quote(user.name)):
+        return True
+    return bool(plain) and any(
+        sp.api_token and hmac.compare_digest(sp.api_token, plain) for sp in user.spawners.values()
+    )
+
+
 class DemoAuthenticator(Authenticator):
     store = Instance(demo_store.Store, allow_none=True).tag(config=True)
     providers = Dict().tag(config=True)
@@ -504,17 +526,12 @@ class DemoAuthenticator(Authenticator):
     async def refresh_user(self, user, handler=None):
         """The browser of each request: authorised, and for this account.
 
-        A request with a token of the session page (the page asks the hub's API with
-        the token it got for the visitor) carries no browser cookie: it is accepted. The
-        token was given to a browser that passed this check, and a revocation removes
-        the account's tokens. Any other token (one a visitor made through the API) is
-        refused: it would let in a browser without this check.
+        A request with a token carries no browser cookie. See token_accepted.
         """
         if handler is None:
             return True
         if getattr(handler, "_token_authenticated", False):
-            token = handler.get_token()
-            return token is not None and token.oauth_client_id == SESSION_CLIENT
+            return token_accepted(user, handler.get_token(), handler.get_auth_token())
         value = handler.get_secure_cookie(BROWSER_COOKIE, max_age_days=self.browser_max_days)
         account = self.store.browser_account(value.decode() if value else None)
         return account is not None and demo_store.username(account) == user.name
