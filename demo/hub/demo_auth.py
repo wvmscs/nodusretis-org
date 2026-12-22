@@ -479,6 +479,10 @@ class EnterHandler(DemoHandler):
         self.redirect("/services/session/")
 
 
+# The OAuth client of the session page (the hub's service "session").
+SESSION_CLIENT = "service-session"
+
+
 class DemoAuthenticator(Authenticator):
     store = Instance(demo_store.Store, allow_none=True).tag(config=True)
     providers = Dict().tag(config=True)
@@ -500,13 +504,17 @@ class DemoAuthenticator(Authenticator):
     async def refresh_user(self, user, handler=None):
         """The browser of each request: authorised, and for this account.
 
-        A request with an API token (the session page asks the hub's API with the token
-        it got for the visitor) carries no browser cookie: it is accepted. The token was
-        given to a browser that passed this check, and a revocation removes the
-        account's tokens.
+        A request with a token of the session page (the page asks the hub's API with
+        the token it got for the visitor) carries no browser cookie: it is accepted. The
+        token was given to a browser that passed this check, and a revocation removes
+        the account's tokens. Any other token (one a visitor made through the API) is
+        refused: it would let in a browser without this check.
         """
-        if handler is None or getattr(handler, "_token_authenticated", False):
+        if handler is None:
             return True
+        if getattr(handler, "_token_authenticated", False):
+            token = handler.get_token()
+            return token is not None and token.oauth_client_id == SESSION_CLIENT
         value = handler.get_secure_cookie(BROWSER_COOKIE, max_age_days=self.browser_max_days)
         account = self.store.browser_account(value.decode() if value else None)
         return account is not None and demo_store.username(account) == user.name

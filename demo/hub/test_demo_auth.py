@@ -71,13 +71,16 @@ class Logs(unittest.TestCase):
 
 
 class Refresh(unittest.TestCase):
-    def test_token_request_accepted_without_browser_cookie(self):
+    def test_only_the_session_page_token_without_browser_cookie(self):
         import asyncio
         from types import SimpleNamespace
 
-        handler = SimpleNamespace(_token_authenticated=True)
-        ok = asyncio.run(demo_auth.DemoAuthenticator.refresh_user(None, SimpleNamespace(name="a1"), handler))
-        self.assertTrue(ok)
+        user = SimpleNamespace(name="a1")
+        for client, expected in (("service-session", True), ("jupyterhub", False), (None, False)):
+            token = SimpleNamespace(oauth_client_id=client)
+            handler = SimpleNamespace(_token_authenticated=True, get_token=lambda t=token: t)
+            ok = asyncio.run(demo_auth.DemoAuthenticator.refresh_user(None, user, handler))
+            self.assertEqual(ok, expected, client)
 
 
 class Claims(unittest.TestCase):
