@@ -79,7 +79,7 @@ services:
       # a proxy that ends HTTPS, http://<name> (DEMO_SCHEME in demo.env).
       DEMO_HOST: "${DEMO_SCHEME:-https}://${DEMO_HOST:?set DEMO_HOST in demo.env}"
       DEMO_REPORT_CONTACT: "${DEMO_REPORT_CONTACT:?set DEMO_REPORT_CONTACT in demo.env}"
-      DEMO_MAX_AGE_SECONDS: "${DEMO_MAX_AGE_SECONDS:-300}"
+      DEMO_MAX_AGE_SECONDS: "${DEMO_MAX_AGE_SECONDS:-900}"
       # The proxy in front of the demo, if any: its address ranges, separated by spaces.
       DEMO_TRUSTED_PROXIES: "${DEMO_TRUSTED_PROXIES:-}"
     ports:

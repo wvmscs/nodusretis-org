@@ -39,6 +39,12 @@ Ce que la démo ne montre pas :
   de visiteurs simultanés afin de garantir une bonne expérience, puis arrête et efface
   l'instance après quelques minutes. Quand toutes les places sont prises, un nouveau
   visiteur voit une page « démo pleine ».
+- **Pendant le démarrage de l'instance**, la page joue le jingle de NodusRetis une fois en
+  entier, puis en boucle jusqu'à ce que l'instance soit prête. Une erreur l'arrête tout de
+  suite (« démo pleine », démarrage en échec). Sous le jingle, un lien ouvre la page de la
+  release, pour installer NodusRetis (`end_install_label`, `end_install_url` des textes).
+  Quand le navigateur refuse un son que le visiteur n'a pas demandé (Safari par défaut), le
+  jingle est joué sans son, avec un bouton pour activer le son.
 - **La fin de la visite** : 30 secondes avant la fin, la page prévient le visiteur. À la
   fin, elle le remercie et l'invite à installer NodusRetis sur son propre appareil ou
   serveur. Ensuite seulement, l'instance est effacée.
@@ -61,7 +67,7 @@ Ce que la démo ne montre pas :
 
 - Le nœud d'un visiteur (identité, messages, fichiers) : dans le système de fichiers en
   mémoire de l'instance (`DEMO_DATA_SIZE`, 64 Mo), jusqu'à son retrait : au plus
-  2 × `DEMO_CULL_EVERY_SECONDS` (1 minute) après `DEMO_MAX_AGE_SECONDS` (5 minutes).
+  2 × `DEMO_CULL_EVERY_SECONDS` (1 minute) après `DEMO_MAX_AGE_SECONDS` (15 minutes).
 - Les journaux (avec les adresses des visiteurs) : journaux Docker des conteneurs, sans
   limite fixée par la démo ; leur rotation est la vôtre (options de journal de Docker,
   logrotate).

@@ -18,10 +18,10 @@ import urllib.parse
 
 from jupyterhub.services.auth import HubOAuthCallbackHandler, HubOAuthenticated
 from jupyterhub.utils import url_path_join
-from tornado.httpclient import AsyncHTTPClient, HTTPRequest
+from tornado.httpclient import AsyncHTTPClient, HTTPClientError, HTTPRequest
 from tornado.httpserver import HTTPServer
 from tornado.ioloop import IOLoop
-from tornado.web import Application, RequestHandler, authenticated
+from tornado.web import Application, RequestHandler, StaticFileHandler, authenticated
 
 import demo_lib
 
@@ -38,16 +38,42 @@ def texts_for(handler):
     return lang, demo_lib.read_texts(demo_lib.texts_file(TEXTS_DIR, lang))
 
 
+async def hub_user(name):
+    """The hub's model of the user, or None when the hub has no such user any more."""
+    req = HTTPRequest(
+        f"{API}/users/{urllib.parse.quote(name)}",
+        headers={"Authorization": f"token {TOKEN}"},
+    )
+    try:
+        return json.loads((await AsyncHTTPClient().fetch(req)).body)
+    except HTTPClientError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
 class PageHandler(HubOAuthenticated, RequestHandler):
     """The page itself, for the visitor of the hub's cookie only."""
 
     @authenticated
-    def get(self):
+    async def get(self):
+        # A reload after the end of a visit: the culler removed the visitor's account, but
+        # the page's own cookie still names it. Without that account, the page cannot give
+        # the time left of the next visit. So the page forgets it and asks the hub again:
+        # the hub gives a new account, as at the first visit.
+        if await hub_user(self.get_current_user()["name"]) is None:
+            self.hub_auth.clear_cookie(self)
+            self.redirect(self.request.uri)
+            return
         lang, texts = texts_for(self)
         with open(os.path.join(HERE, "session.html"), encoding="utf-8") as f:
             page = f.read()
         page = page.replace("{{lang}}", lang).replace("{{prefix}}", html.escape(PREFIX))
         page = page.replace("{{texts}}", html.escape(json.dumps(texts), quote=True))
+        # The page asks /left with fetch(): JupyterHub accepts the visitor's cookie on a
+        # fetch only with this token (X-XSRFToken), since 4.1 (_xsrf_utils.py,
+        # _needs_check_xsrf: Sec-Fetch-Mode other than navigate).
+        page = page.replace("{{xsrf}}", html.escape(self.xsrf_token.decode("ascii"), quote=True))
         self.set_header("Cache-Control", "no-store")
         self.write(page)
 
@@ -57,12 +83,13 @@ class LeftHandler(HubOAuthenticated, RequestHandler):
 
     @authenticated
     async def get(self):
-        name = self.get_current_user()["name"]
-        req = HTTPRequest(
-            f"{API}/users/{urllib.parse.quote(name)}",
-            headers={"Authorization": f"token {TOKEN}"},
-        )
-        user = json.loads((await AsyncHTTPClient().fetch(req)).body)
+        user = await hub_user(self.get_current_user()["name"])
+        if user is None:
+            # The account was removed after the end of the visit: no time left to give.
+            self.hub_auth.clear_cookie(self)
+            self.set_status(404)
+            self.write({"seconds": None, "warning": demo_lib.WARNING_SECONDS})
+            return
         server = user.get("servers", {}).get("", {})
         started = server.get("started") if server.get("ready") else None
         left = demo_lib.seconds_left(started, MAX_AGE) if started else None
@@ -92,6 +119,9 @@ def main():
             (url_path_join(PREFIX, "left"), LeftHandler),
             (url_path_join(PREFIX, "full"), FullHandler),
             (url_path_join(PREFIX, "session.js"), ScriptHandler),
+            # The jingle of the « starting » page, public. StaticFileHandler serves byte ranges:
+            # Safari plays a video only so.
+            (url_path_join(PREFIX, "(jingle\\.mp4)"), StaticFileHandler, {"path": HERE}),
             (url_path_join(PREFIX, "oauth_callback"), HubOAuthCallbackHandler),
         ],
         cookie_secret=os.urandom(32),

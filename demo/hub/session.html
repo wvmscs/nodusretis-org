@@ -14,15 +14,28 @@ SPDX-License-Identifier: GPL-3.0-or-later
   #warning { position: fixed; top: 0; left: 0; right: 0; padding: .7rem 1rem; text-align: center;
              font-weight: 600; background: #f9eeda; color: #5c3b00; }
   #end { max-width: 36rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
-  #end a { display: inline-block; padding: .7rem 1.4rem; border-radius: .5rem; background: #2f5bd3;
+  #end a, #starting a { display: inline-block; padding: .7rem 1.4rem; border-radius: .5rem; background: #2f5bd3;
            color: #fff; text-decoration: none; font-weight: 600; }
+  #starting { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+              justify-content: center; gap: 1rem; background: #0b1530; }
+  #starting video { width: min(90vw, 40rem); border-radius: .5rem; }
+  #sound { font-size: 1.5rem; padding: .4rem .9rem; border: 0; border-radius: .5rem; cursor: pointer; }
   [hidden] { display: none !important; }
   @media (prefers-color-scheme: dark) { html, body { color: #e6e9ef; background: #12151c; } }
 </style>
 </head>
-<body data-texts="{{texts}}" data-prefix="{{prefix}}">
+<body data-texts="{{texts}}" data-prefix="{{prefix}}" data-xsrf="{{xsrf}}">
 <div id="warning" role="alert" hidden></div>
 <iframe id="instance" src="/hub/spawn" title="NodusRetis"></iframe>
+<!-- The jingle, over the frame while the visitor's instance starts: once in full, then in a
+     loop until the instance is there. -->
+<div id="starting">
+  <video id="jingle" src="./jingle.mp4" playsinline preload="auto"></video>
+  <button id="sound" type="button" aria-label="Sound" hidden>🔊</button>
+  <!-- The page of the release, to install NodusRetis: opened in a new tab, so that the visit
+       goes on. -->
+  <a id="starting-install" target="_blank" rel="noopener"></a>
+</div>
 <main id="end" hidden>
   <h1 id="end-title"></h1>
   <p id="end-text"></p>
@@ -40,14 +53,68 @@ SPDX-License-Identifier: GPL-3.0-or-later
   const install = document.getElementById("end-install");
   install.textContent = texts.end_install_label;
   install.href = texts.end_install_url;
+  const startingInstall = document.getElementById("starting-install");
+  startingInstall.textContent = texts.end_install_label;
+  startingInstall.href = texts.end_install_url;
   let started = false;
+  // The jingle plays once in full, then in a loop until the visitor's instance is there.
+  // The instance shows only at the end of the first play, or at once when the instance is
+  // there later. An error stops the jingle at once: « demo full », a failed start, or any
+  // other page in the frame. A browser may refuse a sound the visitor has not asked for
+  // (Safari by default): the jingle then plays without sound, and the button turns the sound
+  // on. If the jingle cannot play at all, nothing waits for it.
+  const starting = document.getElementById("starting");
+  const jingle = document.getElementById("jingle");
+  const sound = document.getElementById("sound");
+  let firstPlayDone = false;
+  let instanceThere = false;
+  sound.addEventListener("click", () => { jingle.muted = false; jingle.play(); sound.hidden = true; });
+  function stopJingle() {
+    if (!starting.isConnected) return;
+    jingle.pause();
+    starting.remove();
+  }
+  function firstPlayEnded() {
+    firstPlayDone = true;
+    if (instanceThere) { stopJingle(); return; }
+    jingle.loop = true;
+    jingle.play().catch(() => {});
+  }
+  jingle.addEventListener("ended", () => { if (!firstPlayDone) firstPlayEnded(); });
+  jingle.addEventListener("error", () => { if (!firstPlayDone) firstPlayEnded(); });
+  jingle.play().catch(() => {
+    jingle.muted = true;
+    sound.hidden = false;
+    jingle.play().catch(() => firstPlayEnded());
+  });
+  // The visitor's instance is there: it shows now, or at the end of the first play.
+  function instanceReady() {
+    instanceThere = true;
+    if (firstPlayDone) stopJingle();
+  }
   // When the frame shows the visitor's own instance, ask once for the time left: at each
   // load of the frame, and once now (the frame may have loaded before this script ran).
   async function check() {
     let path = "";
     try { path = frame.contentWindow.location.pathname; } catch (e) { return; }
+    if (starting.isConnected && path.startsWith("/user/")) instanceReady();
+    else if (starting.isConnected && path !== "blank" && !path.startsWith("/hub/spawn-pending/")) stopJingle();
+    // A failed start stays on the « starting » page: JupyterHub then turns its progress bar
+    // red (progress-bar-danger, templates/spawn_pending.html of 5.3.0) and writes the
+    // error there. The jingle then stops, and the page shows the error.
+    if (starting.isConnected && path.startsWith("/hub/spawn-pending/")) {
+      const bar = frame.contentDocument.getElementById("progress-bar");
+      const failed = () => bar && bar.classList.contains("progress-bar-danger");
+      if (failed()) stopJingle();
+      else if (bar) new MutationObserver((_, watch) => {
+        if (failed()) { watch.disconnect(); if (starting.isConnected) stopJingle(); }
+      }).observe(bar, { attributes: true, attributeFilter: ["class"] });
+    }
     if (started || !path.startsWith("/user/")) return;
-    const reply = await fetch(body.dataset.prefix.replace(/\/?$/, "/") + "left", { cache: "no-store" });
+    const reply = await fetch(body.dataset.prefix.replace(/\/?$/, "/") + "left", {
+      cache: "no-store",
+      headers: { "X-XSRFToken": body.dataset.xsrf },
+    });
     const left = await reply.json();
     if (left.seconds === null || started) return;
     started = true;
