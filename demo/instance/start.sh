@@ -4,9 +4,11 @@
 #
 # Starts one instance of the public demo, as jhsingle-native-proxy's process: a new node
 # (its own identity, made now in the tmpfs /data), then `b2 web` on the port the proxy
-# gives. When either stops (a panic wipe, a crash), the other is stopped and the instance
-# ends: the visitor's next visit starts a new one. Settings come from the environment the
-# hub gives (demo/demo.env.example), never from this file.
+# gives. When the page stops, or the node (a panic wipe, a crash), this script ends: the
+# chain of demo/instance/run.sh ends, and run.sh releases what the node holds, then wipes
+# it. The node is in its own process group: the TERM that ends the chain does not reach
+# it. Settings come from the environment the hub gives (demo/demo.env.example), never
+# from this file.
 set -euo pipefail
 port="$1"
 data="${B2_HOME:-/data/b2}"
@@ -15,8 +17,13 @@ data="${B2_HOME:-/data/b2}"
 b2 init --nickname "${DEMO_NICKNAME:-visitor}$(printf '%04d' $((RANDOM % 10000)))" >/dev/null
 # No BLE, no direct transport: the node reaches the others through the Nostr relays of
 # B2_NOSTR_RELAYS only, through the Tor proxy of B2_TOR_SOCKS.
+# set -m: `b2 run` in its own process group (bash job control). Its number goes to
+# NODE_PID_FILE, for run.sh.
+set -m
 b2 run &
 node=$!
+set +m
+echo "$node" >"${NODE_PID_FILE:-/data/node.pid}"
 for _ in $(seq 1 150); do
   b2 status >/dev/null 2>&1 && break
   kill -0 "$node" 2>/dev/null || exit 1
@@ -24,19 +31,13 @@ for _ in $(seq 1 150); do
 done
 b2 status >/dev/null 2>&1 || { echo "node not answering after 300 s" >&2; exit 1; }
 # B2_CHANNELS: channels, and invitation links of servers (nodusretis://server?...): the
-# node joins each channel and enters each server. It keeps the id of each server (the
-# link's id=...), to leave it when the instance ends.
-servers=()
+# node joins each channel and enters each server.
 IFS=, read -r -a channels <<<"${B2_CHANNELS:-#general}"
 for c in "${channels[@]}"; do
   case "$c" in
     "") ;;
     nodusretis://server\?*)
-      b2 server join "$c" >/dev/null 2>&1 || continue
-      IFS='&' read -r -a params <<<"${c#*\?}"
-      for p in "${params[@]}"; do
-        [[ "$p" == id=* ]] && servers+=("${p#id=}")
-      done
+      b2 server join "$c" >/dev/null 2>&1 || true
       ;;
     *) b2 join "${c#\#}" >/dev/null 2>&1 || true ;;
   esac
@@ -53,18 +54,6 @@ B2_WEB_CODE="" b2 web --http --listen "${DEMO_WEB_LISTEN:-127.0.0.1:$port}" --pa
   --role "${DEMO_ROLE:-admin}" --base-path "${JUPYTERHUB_SERVICE_PREFIX:-/}" \
   --max-upload-mb "${DEMO_MAX_UPLOAD_MB:-8}" "${demo[@]}" &
 web=$!
-# At the end (the visit is over, the instance is stopped): the node leaves each server
-# it entered, so that the servers do not keep one member per visit. The node then has a
-# few seconds to send the leave events, before it is stopped.
-end() {
-  trap - EXIT TERM INT
-  if [[ ${#servers[@]} -gt 0 ]] && kill -0 "$node" 2>/dev/null; then
-    for s in "${servers[@]}"; do
-      b2 server leave "$s" >/dev/null 2>&1 || true
-    done
-    sleep "${DEMO_LEAVE_SECONDS:-3}"
-  fi
-  kill "$node" "$web" 2>/dev/null || true
-}
-trap end EXIT TERM INT
+# At the end, only the page stops here. The node stays: run.sh releases what it holds.
+trap 'kill "$web" 2>/dev/null || true' EXIT TERM INT
 wait -n "$node" "$web"

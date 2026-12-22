@@ -138,18 +138,29 @@ passed = [
     "DEMO_SEND_INTERVAL_MS",
     "DEMO_MAX_UPLOAD_MB",
     "DEMO_NICKNAME",
-    "DEMO_LEAVE_SECONDS",
     "DEMO_PROXY_IP",
     "DEMO_WEB_LISTEN",
 ]
 c.DockerSpawner.environment = {k: os.environ[k] for k in passed if k in os.environ}
+# The end of a visit (demo/instance/run.sh): the node releases what it holds (servers,
+# channels, private messages, favourites), waits DEMO_LEAVE_SECONDS for the leaves to go
+# out, then is wiped; DEMO_END_SECONDS at most. Docker waits that long, plus 10 s, before
+# it kills an instance (docker stop, from the hub or from stop-instance.sh); the hub waits
+# for Docker 30 s more than that (docker-py waits 60 s + 10 s by default).
+end_seconds, leave_seconds = demo_lib.end_times(
+    env("DEMO_END_SECONDS", "120"), env("DEMO_LEAVE_SECONDS", "90")
+)
+c.DockerSpawner.environment["DEMO_END_SECONDS"] = str(end_seconds)
+c.DockerSpawner.environment["DEMO_LEAVE_SECONDS"] = str(leave_seconds)
+c.DockerSpawner.extra_create_kwargs = {"stop_timeout": end_seconds + 10}
+c.DockerSpawner.client_kwargs = {"timeout": end_seconds + 30}
 # The demo's one Tor client (compose.yaml), unless demo.env names another proxy.
 c.DockerSpawner.environment.setdefault("B2_TOR_SOCKS", f"{env('DEMO_TOR_IP')}:9050")
 
 # The demo's time. The visitor's session page warns DEMO_MAX_AGE_SECONDS - 30 s after the
 # start, and ends the session at DEMO_MAX_AGE_SECONDS. Only then the idle culler removes
 # the instance: at its first pass after that time (max_age + one pass). The instance also
-# stops by itself one more pass later, if the culler is not there (start.sh).
+# stops by itself one more pass later, if the culler is not there (run.sh).
 max_age = int(env("DEMO_MAX_AGE_SECONDS", "900"))
 cull_every = int(env("DEMO_CULL_EVERY_SECONDS", "30"))
 c.DockerSpawner.environment["DEMO_LIFETIME_SECONDS"] = str(max_age + 2 * cull_every)

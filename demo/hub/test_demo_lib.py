@@ -169,6 +169,144 @@ class Session(unittest.TestCase):
         self.assertRegex(label, r"^[0-9a-f]{16}$")
 
 
+class EndTimes(unittest.TestCase):
+    def test_defaults_accepted(self):
+        self.assertEqual(demo_lib.end_times("120", "90"), (120, 90))
+
+    def test_refused(self):
+        for end, leave, word in (
+            ("150", "90", "DEMO_END_SECONDS"),
+            ("20", "0", "DEMO_END_SECONDS"),
+            ("120", "101", "DEMO_LEAVE_SECONDS"),
+            ("120", "-1", "DEMO_LEAVE_SECONDS"),
+            ("2m", "90", "whole seconds"),
+        ):
+            with self.assertRaises(demo_lib.StartRefused) as refused:
+                demo_lib.end_times(end, leave)
+            self.assertIn(word, str(refused.exception))
+
+
+# A stand-in for b2: it writes each order in ORDERS, answers the inventory with
+# B2_FAKE_* (JSON), `run` waits until `panic` (or TERM), `server leave` fails for the
+# server named in B2_FAKE_LAST_ADMIN.
+FAKE_B2 = r"""#!/usr/bin/env bash
+[[ "$1" == --json ]] && shift
+echo "$*" >>"$ORDERS"
+case "$1 ${2:-}" in
+  "run "*) echo $$ >"$ORDERS.node"; trap 'exit 0' TERM
+    while [[ ! -e "$ORDERS.wiped" ]]; do sleep 0.1; done; exit 3 ;;
+  "status "*) [[ -e "$ORDERS.node" ]]; exit $? ;;
+  "server list") echo "${B2_FAKE_SERVERS:-[]}" ;;
+  "server leave") [[ "$3" != "${B2_FAKE_LAST_ADMIN:-}" ]]; exit $? ;;
+  "channels "*) echo "${B2_FAKE_CHANNELS:-[]}" ;;
+  "contacts "*) echo "${B2_FAKE_CONTACTS:-[]}" ;;
+  "conversations "*) echo "${B2_FAKE_CONVERSATIONS:-[]}" ;;
+  "panic "*) [[ -n "${ORDERS_NO_WIPE:-}" ]] || touch "$ORDERS.wiped" ;;
+  "web "*) trap 'exit 0' TERM; sleep 600 & wait ;;
+esac
+exit 0
+"""
+# A stand-in for jhsingle-native-proxy: it runs the command with a port, and on TERM it
+# exits at once, as simpervisor 0.4 does (without waiting for the command).
+FAKE_PROXY = r"""#!/usr/bin/env bash
+cmd="${@: -2:1}"
+"$cmd" 8888 &
+trap 'exit 0' TERM
+wait
+"""
+
+
+class InstanceEnd(unittest.TestCase):
+    """demo/instance/run.sh and start.sh with stand-ins for b2 and the proxy: at the end
+    of a visit, the node releases what it holds, then is wiped; the release is not cut."""
+
+    def run_end(self, extra_env, term_after=2.0, lifetime="600", end="30"):
+        import signal
+        import time
+
+        d = tempfile.mkdtemp()
+        self.addCleanup(subprocess.run, ["rm", "-rf", d])
+        bin_dir = os.path.join(d, "bin")
+        os.makedirs(bin_dir)
+        for name, text in (("b2", FAKE_B2), ("jhsingle-native-proxy", FAKE_PROXY)):
+            write(os.path.join(bin_dir, name), text)
+            os.chmod(os.path.join(bin_dir, name), 0o755)
+        orders = os.path.join(d, "orders")
+        env = dict(
+            os.environ,
+            PATH=bin_dir + ":" + os.environ["PATH"],
+            ORDERS=orders,
+            NODE_PID_FILE=os.path.join(d, "node.pid"),
+            B2_HOME=os.path.join(d, "b2"),
+            DEMO_HOST="demo.example",
+            DEMO_LIFETIME_SECONDS=lifetime,
+            DEMO_START=os.path.join(DEMO, "instance", "start.sh"),
+            DEMO_END_SECONDS=end,
+            DEMO_LEAVE_SECONDS="1",
+            B2_CHANNELS="#general,nodusretis://server?id=s1&k=x",
+            **extra_env,
+        )
+        started = time.monotonic()
+        proc = subprocess.Popen(
+            ["bash", os.path.join(DEMO, "instance", "run.sh")],
+            env=env,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        if term_after is not None:
+            time.sleep(term_after)
+            proc.send_signal(signal.SIGTERM)
+        _, err = proc.communicate(timeout=60)
+        with open(orders, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        return proc.returncode, lines, err, time.monotonic() - started
+
+    def test_release_then_wipe_on_docker_stop(self):
+        code, orders, err, _ = self.run_end(
+            {
+                "B2_FAKE_SERVERS": '[{"id": "s1"}, {"id": "mine"}]',
+                "B2_FAKE_LAST_ADMIN": "mine",
+                "B2_FAKE_CHANNELS": '[{"name": "#general"}, {"name": "srv:s1/c"}]',
+                "B2_FAKE_CONTACTS": '[{"fingerprint": "aa", "favourite": true},'
+                ' {"fingerprint": "bb", "favourite": false}]',
+                "B2_FAKE_CONVERSATIONS": '[{"type": "private", "id": "cc"},'
+                ' {"type": "channel", "id": "#general"}]',
+            }
+        )
+        self.assertEqual(code, 0, err)
+        released = orders[orders.index("conversations") + 1 :]
+        self.assertEqual(
+            released,
+            [
+                "server leave s1",
+                "server leave mine",
+                "server delete mine",
+                "leave #general",
+                "abandon --all",
+                "favourite aa --off",
+                "refuse cc",
+                "panic --confirm EFFACER",
+            ],
+        )
+        self.assertIn("server join nodusretis://server?id=s1&k=x", orders)
+        self.assertIn("inventory: 2 server(s), 1 channel(s), 1 favourite(s)", err)
+        self.assertIn("node wiped", err)
+
+    def test_end_of_lifetime(self):
+        code, orders, err, _ = self.run_end({}, term_after=None, lifetime="3")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(orders[-2:], ["abandon --all", "panic --confirm EFFACER"])
+
+    def test_node_that_does_not_stop_is_stopped_at_the_limit(self):
+        # A node that does not stop after its panic: run.sh stops it at DEMO_END_SECONDS
+        # - 5 s after the TERM, and the container ends before Docker kills it.
+        code, orders, err, took = self.run_end({"ORDERS_NO_WIPE": "1"}, end="10")
+        self.assertEqual(code, 0, err)
+        self.assertIn("panic --confirm EFFACER", orders)
+        self.assertIn("node still running at the limit: stopped", err)
+        self.assertLess(took, 2 + 10 + 3)
+
+
 class CaddyStart(unittest.TestCase):
     def start(self, directory):
         # A stand-in for caddy: the test checks only what comes before it.
