@@ -23,9 +23,15 @@ for _ in $(seq 1 150); do
   sleep 2
 done
 b2 status >/dev/null 2>&1 || { echo "node not answering after 300 s" >&2; exit 1; }
+# B2_CHANNELS: channels, and invitation links of servers (nodusretis://server?...): the
+# node joins each channel and enters each server.
 IFS=, read -r -a channels <<<"${B2_CHANNELS:-#general}"
 for c in "${channels[@]}"; do
-  [[ -n "$c" ]] && b2 join "${c#\#}" >/dev/null 2>&1 || true
+  case "$c" in
+    "") ;;
+    nodusretis://server\?*) b2 server join "$c" >/dev/null 2>&1 || true ;;
+    *) b2 join "${c#\#}" >/dev/null 2>&1 || true ;;
+  esac
 done
 
 demo=(--demo --demo-send-interval "${DEMO_SEND_INTERVAL_MS:-1000}")
