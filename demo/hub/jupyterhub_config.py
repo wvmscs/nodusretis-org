@@ -119,7 +119,7 @@ c.DockerSpawner.environment.setdefault("B2_TOR_SOCKS", f"{env('DEMO_TOR_IP')}:90
 # start, and ends the session at DEMO_MAX_AGE_SECONDS. Only then the idle culler removes
 # the instance: at its first pass after that time (max_age + one pass). The instance also
 # stops by itself one more pass later, if the culler is not there (start.sh).
-max_age = int(env("DEMO_MAX_AGE_SECONDS", "300"))
+max_age = int(env("DEMO_MAX_AGE_SECONDS", "900"))
 cull_every = int(env("DEMO_CULL_EVERY_SECONDS", "30"))
 c.DockerSpawner.environment["DEMO_LIFETIME_SECONDS"] = str(max_age + 2 * cull_every)
 

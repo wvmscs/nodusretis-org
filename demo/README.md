@@ -64,7 +64,7 @@ What the demo does not show:
 
 | Data | Where | Kept |
 | --- | --- | --- |
-| A visitor's node (identity, messages, files) | The instance's memory file system (`DEMO_DATA_SIZE`, 64 MB) | Until the instance is removed: at most 2 × `DEMO_CULL_EVERY_SECONDS` (1 minute) after `DEMO_MAX_AGE_SECONDS` (5 minutes). |
+| A visitor's node (identity, messages, files) | The instance's memory file system (`DEMO_DATA_SIZE`, 64 MB) | Until the instance is removed: at most 2 × `DEMO_CULL_EVERY_SECONDS` (1 minute) after `DEMO_MAX_AGE_SECONDS` (15 minutes). |
 | Logs (with the visitors' addresses) | Docker's logs of the containers | No limit set by the demo: their rotation is yours (Docker's log options, logrotate). |
 | The instances' metrics list | Volume `demo-targets` | Rewritten at each start and stop of an instance. |
 | Hub state (instances in use) | Volume `hub-state` (JupyterHub's base) | Updated at each start and removal. |

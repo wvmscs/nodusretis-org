@@ -64,7 +64,7 @@ Ce que la démo ne montre pas :
 
 - Le nœud d'un visiteur (identité, messages, fichiers) : dans le système de fichiers en
   mémoire de l'instance (`DEMO_DATA_SIZE`, 64 Mo), jusqu'à son retrait : au plus
-  2 × `DEMO_CULL_EVERY_SECONDS` (1 minute) après `DEMO_MAX_AGE_SECONDS` (5 minutes).
+  2 × `DEMO_CULL_EVERY_SECONDS` (1 minute) après `DEMO_MAX_AGE_SECONDS` (15 minutes).
 - Les journaux (avec les adresses des visiteurs) : journaux Docker des conteneurs, sans
   limite fixée par la démo ; leur rotation est la vôtre (options de journal de Docker,
   logrotate).
