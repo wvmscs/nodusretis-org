@@ -13,6 +13,8 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
 import demo_auth
+import demo_lib
+from jupyterhub import orm, scopes
 
 
 def unb64(part):
@@ -73,40 +75,77 @@ class Logs(unittest.TestCase):
 
 
 class Refresh(unittest.TestCase):
-    """One test per line of the truth table of token requests without browser cookie."""
+    """One test per line of the truth table of token requests without browser cookie.
+
+    The tokens are real JupyterHub objects (orm.APIToken, database in memory): a test
+    with a made-up token would repeat the code's own field names.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.db = orm.new_session_factory("sqlite:///:memory:")()
+        cls.orm_user = orm.User(name="a1")
+        cls.db.add(cls.orm_user)
+        # "jupyterhub": the hub's own client, which it makes at its start.
+        for client in ("jupyterhub", "service-session", "jupyterhub-user-a1", "jupyterhub-user-b2", "service-other"):
+            cls.db.add(orm.OAuthClient(identifier=client))
+        cls.db.commit()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.db.close()
+        cls.db.get_bind().dispose()
 
     def user(self, server_token="srv-token"):
         return SimpleNamespace(name="a1", spawners={"": SimpleNamespace(api_token=server_token)})
 
     def check(self, client, plain, expected, user=None):
-        token = SimpleNamespace(oauth_client_id=client)
+        """A real token of the OAuth client `client` (None: JupyterHub's default)."""
+        made = self.orm_user.new_api_token(**({"client_id": client} if client else {}))
+        token = orm.APIToken.find(self.db, made)
+        plain = made if plain is None else plain
         handler = SimpleNamespace(_token_authenticated=True, get_token=lambda: token, get_auth_token=lambda: plain)
         ok = asyncio.run(demo_auth.DemoAuthenticator.refresh_user(None, user or self.user(), handler))
-        self.assertEqual(ok, expected, (client, plain))
+        self.assertEqual(ok, expected, (client, token.client_id))
 
     def test_session_page_token_accepted(self):
-        self.check("service-session", "t1", True)
+        self.check("service-session", None, True)
 
     def test_own_instance_token_accepted(self):
-        self.check("jupyterhub-user-a1", "t2", True)
+        self.check("jupyterhub-user-a1", None, True)
 
     def test_other_users_instance_token_refused(self):
-        self.check("jupyterhub-user-b2", "t3", False)
+        self.check("jupyterhub-user-b2", None, False)
+
+    def test_other_client_refused(self):
+        self.check("service-other", None, False)
 
     def test_running_instance_api_token_accepted(self):
-        self.check("jupyterhub", "srv-token", True)
+        # The hub's token of the running instance: its value is the spawner's api_token.
+        self.check(None, "srv-token", True)
 
     def test_token_made_through_the_api_refused(self):
-        self.check("jupyterhub", "made-by-visitor", False)
-
-    def test_token_without_client_refused(self):
-        self.check(None, "t4", False)
+        # Client "jupyterhub", JupyterHub's default for a token made through the API.
+        self.check(None, None, False)
 
     def test_no_running_instance_refuses_api_token(self):
-        self.check("jupyterhub", "srv-token", False, user=self.user(server_token=None))
+        self.check(None, "srv-token", False, user=self.user(server_token=None))
+
+    def test_unknown_token_refused(self):
+        self.assertFalse(demo_auth.token_accepted(self.user(), None, "x"))
 
     def test_no_handler_accepted(self):
         self.assertTrue(asyncio.run(demo_auth.DemoAuthenticator.refresh_user(None, self.user(), None)))
+
+
+class VisitorRole(unittest.TestCase):
+    def test_self_without_tokens_nor_sharing(self):
+        removed = {"tokens", "read:tokens", "users:shares", "read:users:shares", "read:shares"}
+        expected = {s.replace("!user=a1", "") for s in scopes._expand_self_scope("a1")} - removed
+        self.assertEqual({s.removesuffix("!user") for s in demo_lib.VISITOR_SCOPES}, expected)
+        self.assertTrue(all(s.endswith("!user") for s in demo_lib.VISITOR_SCOPES))
+        # Accepted by JupyterHub in a role: every scope and filter is known.
+        scopes._check_scopes_exist(demo_lib.VISITOR_SCOPES, who_for="role user")
 
 
 class Claims(unittest.TestCase):

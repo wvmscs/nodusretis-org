@@ -193,3 +193,24 @@ def write_targets(path, targets):
 def session_label():
     """A random label for one instance's metrics: never the hub's name of the visitor."""
     return secrets.token_hex(8)
+
+
+# The rights of a visitor on its own user (filter !user): the list of JupyterHub 5.3.0's
+# "self" (jupyterhub/scopes.py), without tokens, read:tokens, users:shares,
+# read:users:shares and read:shares. With tokens, a visitor would make a token that
+# passes no browser check; with the rights of sharing, it would give its instance to
+# another account.
+VISITOR_SCOPES = [
+    scope + "!user"
+    for scope in (
+        "read:users",
+        "read:users:name",
+        "read:users:groups",
+        "users:activity",
+        "read:users:activity",
+        "servers",
+        "delete:servers",
+        "read:servers",
+        "access:servers",
+    )
+]
