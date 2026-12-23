@@ -145,24 +145,40 @@ against the identity named in the invitation of the member.
 
 ## 20000 and 20001: Location channels (bitchat)
 
-The bitchat apps define these two kinds. NodusRetis reads and writes them as bitchat
-does, so that users of the two apps talk in the same location channel. A location channel
+The bitchat apps define these two kinds. AirHop and NodusRetis also read and write them,
+so that the users of the three apps talk in the same location channel. A location channel
 is the area of a geohash cell.
+
+The bitchat apps use the two kinds in two ways:
+
+- **Geohash channel**: the events carry a `g` tag. The apps of a location channel
+  subscribe with a `#g` filter.
+- **Mesh bridge**: the events carry an `r` tag instead of `g`. An app relays messages
+  between the Bluetooth mesh and a "rendezvous" cell. The `r` tag keeps these events out
+  of the `#g` subscriptions of the geohash channels. The apps of the bridge subscribe with
+  a `#r` filter on their cell and the cells around it.
 
 | Field | 20000: message | 20001: presence |
 | --- | --- | --- |
 | `pubkey` | A key of the author for this cell only | same |
-| `tags` | `["g", <geohash>]`; `["n", <nickname>]` if any; `["t", "teleport"]` when the author is not in the cell; an optional NIP-13 `nonce` tag | `["g", <geohash>]` and an optional NIP-13 `nonce` tag |
+| `tags`, geohash channel | `["g", <geohash>]`; `["n", <nickname>]` if any; `["t", "teleport"]` when the author is not in the cell; an optional NIP-13 `nonce` tag | `["g", <geohash>]` and an optional NIP-13 `nonce` tag |
+| `tags`, mesh bridge | `["r", <geohash>]`; `["n", <nickname>]` if any; `["m", <stable message ID>, <mesh sender ID>, <mesh timestamp in ms>]` if the message comes from the mesh | `["r", <geohash>]` only |
 | `content` | The text of the message | Empty |
 
 The relays do not store them (ephemeral range). The NIP-13 `nonce` tag is optional. Some
 relays ask for a proof of work; NodusRetis then adds it.
 
-Two additions of NodusRetis, that the bitchat apps ignore without harm:
+Additions of other apps, that the bitchat apps ignore without harm:
 
-- A tag `["b2edit", <event id>]` on a 20000 message: this message replaces the text of an
-  earlier message of the same author. A bitchat app shows it as a new message.
-- An author deletes its message with a NIP-09 request (kind 5).
+- AirHop adds a tag `["mid", <message ID>]` on a 20000 message. It is the same ID as the
+  Bluetooth copy of the message, so that a reader shows the two copies as one message.
+- NodusRetis adds a tag `["b2edit", <event id>]` on a 20000 message: this message replaces
+  the text of an earlier message of the same author. A bitchat app shows it as a new
+  message.
+- NodusRetis deletes a message of its author with a NIP-09 request (kind 5).
+
+NodusRetis reads and writes the geohash channel form only. It does not read the mesh
+bridge form today.
 
 ## 20420: NodusRetis packet
 
