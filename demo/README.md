@@ -232,6 +232,22 @@ At each update, the demo's `compose.yaml` is replaced by the new version's (in t
 hub image, at `/srv/demo/compose.yaml`); your `demo.env` and your texts are kept. What
 else to change, by version:
 
+Images of December 2026, fifth update (the end of a visit releases everything):
+
+- At its end, each instance releases what its node holds: it leaves its servers (it
+  deletes a server of which it is the last admin) and its channels, abandons the private
+  messages not delivered, removes its favourites, refuses its private conversations (the
+  correspondent is told). Then the node is wiped, and its lists of private relays are
+  withdrawn. The messages already sent stay. Before it leaves, it writes a last message
+  in each of its channels, except the public geohash channels (`geo:`): `DEMO_LEAVE_TEXT` (new setting, « a quitté la session » by
+  default; empty: no message).
+- An end takes up to `DEMO_END_SECONDS` (new setting, 120 by default, 140 at most). In
+  `compose.yaml`, the hub has `stop_grace_period: 150s`, so that Tor runs until every
+  instance has ended.
+- Required, if your `demo.env` has the line `DEMO_LEAVE_SECONDS=3`: change it to
+  `DEMO_LEAVE_SECONDS=90` (the new default). With 3 s, the wipe cuts the leaves. The hub
+  refuses to start if `DEMO_LEAVE_SECONDS` is above `DEMO_END_SECONDS - 20`.
+
 Images of December 2026, fourth update (a server for every instance):
 
 - Optional: `B2_CHANNELS` also takes a server's invitation link

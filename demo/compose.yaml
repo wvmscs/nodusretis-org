@@ -68,6 +68,9 @@ services:
     security_opt: [no-new-privileges:true]
     networks: [demo-public, demo-internal]
     depends_on: [tor]
+    # Time for the hub to stop: it stops every instance, and each one releases what its
+    # node holds (DEMO_END_SECONDS, 140 s at most) while Tor still runs.
+    stop_grace_period: 150s
     restart: unless-stopped
 
   # The HTTPS entrance, with its own Let's Encrypt certificate.

@@ -252,6 +252,23 @@ sont gardés à chaque mise à jour.
 version (dans la nouvelle image du hub, `/srv/demo/compose.yaml`) ; votre `demo.env` et
 vos textes sont gardés. Ce qu'il faut changer en plus, par version :
 
+Images de décembre 2026, cinquième mise à jour (la fin d'une visite libère tout) :
+
+- À sa fin, chaque instance libère ce que son nœud tient : elle quitte ses serveurs (elle
+  supprime un serveur dont elle est le dernier administrateur) et ses canaux, abandonne
+  les messages privés pas encore remis, retire ses favoris, refuse ses conversations
+  privées (le correspondant est prévenu). Puis le nœud est effacé, et ses listes de
+  relais privés sont retirées. Les messages déjà envoyés restent. Avant de partir, elle
+  écrit un dernier message dans chacun de ses canaux, sauf les canaux géohash publics (`geo:`) : `DEMO_LEAVE_TEXT` (nouveau réglage,
+  « a quitté la session » par défaut ; vide : pas de message).
+- Une fin dure au plus `DEMO_END_SECONDS` (nouveau réglage, 120 par défaut, 140 au plus).
+  Dans `compose.yaml`, le hub a `stop_grace_period: 150s`, pour que Tor tourne jusqu'à
+  la fin de chaque instance.
+- Obligatoire, si votre `demo.env` a la ligne `DEMO_LEAVE_SECONDS=3` : la changer en
+  `DEMO_LEAVE_SECONDS=90` (la nouvelle valeur par défaut). Avec 3 s, l'effacement coupe
+  les départs. Le hub refuse de démarrer si `DEMO_LEAVE_SECONDS` dépasse
+  `DEMO_END_SECONDS - 20`.
+
 Images de décembre 2026, quatrième mise à jour (un serveur pour chaque instance) :
 
 - Facultatif : `B2_CHANNELS` prend aussi le lien d'invitation d'un serveur

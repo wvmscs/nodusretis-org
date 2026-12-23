@@ -144,6 +144,33 @@ def check_memory(api, places, mem_limit):
         )
 
 
+# The longest end of a visit: compose.yaml gives the hub 150 s to stop (stop_grace_period),
+# and Docker gives each instance DEMO_END_SECONDS + 10 s. Above this, compose would stop
+# Tor while the instances still release what they hold.
+END_SECONDS_MAX = 140
+# The part of the end that is not the wait for the leaves: inventory, release, wipe.
+END_MARGIN_SECONDS = 20
+
+
+def end_times(end, leave):
+    """The end of a visit, checked: (DEMO_END_SECONDS, DEMO_LEAVE_SECONDS) as integers.
+
+    At its end, an instance releases what its node holds, waits `leave` seconds for the
+    leaves to go out, then wipes the node: all of it within `end` seconds."""
+    try:
+        end, leave = int(end), int(leave)
+    except ValueError:
+        raise StartRefused("DEMO_END_SECONDS and DEMO_LEAVE_SECONDS are whole seconds") from None
+    if not 30 <= end <= END_SECONDS_MAX:
+        raise StartRefused(f"DEMO_END_SECONDS ({end}) must be between 30 and {END_SECONDS_MAX}")
+    if not 0 <= leave <= end - END_MARGIN_SECONDS:
+        raise StartRefused(
+            f"DEMO_LEAVE_SECONDS ({leave}) must be between 0 and "
+            f"DEMO_END_SECONDS - {END_MARGIN_SECONDS} ({end - END_MARGIN_SECONDS})"
+        )
+    return end, leave
+
+
 def seconds_left(started, max_age, now=None):
     """Seconds left before the end of a session started at `started` (the hub's ISO time)."""
     now = now or datetime.datetime.now(datetime.timezone.utc)

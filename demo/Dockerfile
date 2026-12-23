@@ -95,19 +95,21 @@ COPY --from=instance-py /py/bin/ /usr/local/bin/
 COPY --from=instance-py /accounts/ /
 COPY --from=b2 /release/b2 /opt/b2/b2
 COPY --from=b2 /release/page /opt/b2/page
-COPY demo/instance/start.sh /opt/b2/start.sh
+COPY demo/instance/start.sh demo/instance/run.sh /opt/b2/
 ENV PATH="/opt/b2:${PATH}" \
     B2_HOME=/data/b2
 USER 1000
 WORKDIR /data
-# --no-force-alive: the hub sees the instance's real activity, so that the idle culler can
-# remove it; --progressive: the page's event stream goes through as it comes.
-# Where the proxy listens: DEMO_PROXY_IP, by default every interface of the container
-# (empty: IPv6 and IPv4). B2 never imposes one address.
+# run.sh is the first process: it starts timeout -> jhsingle-native-proxy -> start.sh, and
+# at the end releases what the node holds before it wipes it (see run.sh).
+# --no-force-alive (in run.sh): the hub sees the instance's real activity, so that the
+# idle culler can remove it; --progressive: the page's event stream goes through as it
+# comes. Where the proxy listens: DEMO_PROXY_IP, by default every interface of the
+# container (empty: IPv6 and IPv4). B2 never imposes one address.
 # timeout (coreutils): the instance stops by itself after DEMO_LIFETIME_SECONDS (the demo's
 # time plus two passes of the idle culler, given by the hub), even if the culler is not
 # there; the hub then sees it stopped and removes the container.
-CMD ["sh", "-c", "exec timeout \"${DEMO_LIFETIME_SECONDS:?given by the hub}\" jhsingle-native-proxy --ip \"${DEMO_PROXY_IP:-}\" --port 8888 --destport 0 --no-force-alive --last-activity-interval 60 --progressive --ready-check-path / --ready-timeout 300 /opt/b2/start.sh '{port}'"]
+CMD ["/opt/b2/run.sh"]
 
 # --- The HTTPS entrance: the entrance page, the hub, and the page's files (/assets/...,
 # the same for every instance, asked from the site's root by the published page).
