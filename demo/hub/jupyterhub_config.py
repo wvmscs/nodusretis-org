@@ -228,8 +228,10 @@ c.JupyterHub.load_roles = [
     {"name": "culler", "scopes": roles_scopes, "services": ["idle-culler", "demand-culler"]},
     # The session page reads the start of the visitor's server.
     {"name": "session", "scopes": ["read:users:name", "read:servers"], "services": ["session"]},
-    # Every visitor may open the session page (with JupyterHub's OAuth).
-    {"name": "user", "scopes": ["self", "access:services!service=session"]},
+    # Every visitor: its own user and instance, and the session page (with JupyterHub's
+    # OAuth). The list of JupyterHub's "self" without tokens, read:tokens and the three
+    # rights of sharing: a visitor makes no token and shares no instance (demo_lib).
+    {"name": "user", "scopes": [*demo_lib.VISITOR_SCOPES, "access:services!service=session"]},
 ]
 c.JupyterHub.services = [
     {

@@ -497,7 +497,7 @@ def token_accepted(user, orm_token, plain):
     """
     if orm_token is None:
         return False
-    client = orm_token.oauth_client_id
+    client = orm_token.client_id
     if client in (SESSION_CLIENT, "jupyterhub-user-" + urllib.parse.quote(user.name)):
         return True
     return bool(plain) and any(
