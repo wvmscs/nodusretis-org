@@ -234,6 +234,9 @@ else to change, by version:
 
 Images of December 2026, fifth update (the end of a visit releases everything):
 
+- The entrance no longer answers « error 500 » when the hub is slow: the hub accepted the
+  tokens of the session page only within 1 s of the visitor's last check. A visitor
+  can no longer make an API token nor share its instance.
 - At its end, each instance releases what its node holds: it leaves its servers (it
   deletes a server of which it is the last admin) and its channels, abandons the private
   messages not delivered, removes its favourites, refuses its private conversations (the

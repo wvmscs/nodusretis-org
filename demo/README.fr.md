@@ -254,6 +254,9 @@ vos textes sont gardés. Ce qu'il faut changer en plus, par version :
 
 Images de décembre 2026, cinquième mise à jour (la fin d'une visite libère tout) :
 
+- L'entrée ne répond plus « erreur 500 » quand le hub est lent : le hub n'acceptait les
+  jetons de la page de session que dans la seconde après la dernière vérification du
+  visiteur. Un visiteur ne peut plus créer de jeton d'API ni partager son instance.
 - À sa fin, chaque instance libère ce que son nœud tient : elle quitte ses serveurs (elle
   supprime un serveur dont elle est le dernier administrateur) et ses canaux, abandonne
   les messages privés pas encore remis, retire ses favoris, refuse ses conversations
