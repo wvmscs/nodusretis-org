@@ -56,7 +56,7 @@ Chaque image est fabriquée pour `linux/amd64` et `linux/arm64`. Pour en récup�
 
 Les nœuds NodusRetis lisent ces listes une fois par jour.
 
-Le projet NodusRetis les fabrique chaque jour.
+Elles sont fabriquées chaque jour par [geo-lists](https://github.com/wvmscs/nodus-geo-lists), l'outil de NodusRetis qui essaie les relais et trie les listes.
 Un nœud garde sa dernière copie valide et s'en sert quand il ne peut pas lire les listes.
 
 ### `geohash/` : relais des canaux de lieu
