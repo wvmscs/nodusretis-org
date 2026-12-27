@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-26T08:58:41Z",
+  "generated_at": "2026-12-27T05:10:28Z",
   "lists": [
     {
       "name": "ios",
       "platform": "ios",
       "file": "ios.csv",
       "source": "https://raw.githubusercontent.com/permissionlesstech/bitchat/refs/heads/main/relays/online_relays_gps.csv",
-      "sha256": "34b47daecea22f76a8367ddfe49a9f98d9b1294d752d769a03e2b1213824cd4f",
-      "changed_at": "2026-12-25T05:10:37Z",
-      "relays": 324,
-      "removed": 19
+      "sha256": "845975358b65ae3ce6583017821ae3f385e58bc8f6fce9d4020d4c481562c0b7",
+      "changed_at": "2026-12-27T05:10:28Z",
+      "relays": 325,
+      "removed": 18
     },
     {
       "name": "android",
@@ -27,7 +27,7 @@
     "through": "tor",
     "rotation_days": 7,
     "tested": 439,
-    "refused": 26,
+    "refused": 25,
     "untested": 0
   }
 }
