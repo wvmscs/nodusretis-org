@@ -179,7 +179,8 @@ printf 'CALL_AUTH_PRIVATE_KEY=%s\n' "$(docker run --rm moqdev/moq:0.22.4 auth ge
 chmod 600 .env
 ```
 
-- `call/public.jwk` is the public key of the tokens. The token checker reads it.
+- `call/public.jwk` is the public key of the tokens. The token checker reads it. Check:
+  `cat call/public.jwk` shows one line of letters, digits, `-` and `_` only.
 - `CALL_AUTH_PRIVATE_KEY` in `.env` is the private key of the tokens: a secret. The
   access service reads it. `chmod 600 .env`: only you read it.
 - Put the certificate of the name of the call server in `call/tls/fullchain.pem`, and its

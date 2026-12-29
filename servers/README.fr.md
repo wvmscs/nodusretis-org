@@ -184,6 +184,7 @@ chmod 600 .env
 ```
 
 - `call/public.jwk` est la clé publique des jetons. Le vérificateur de jetons la lit.
+  Contrôle : `cat call/public.jwk` montre une seule ligne de lettres, chiffres, `-` et `_`.
 - `CALL_AUTH_PRIVATE_KEY` dans `.env` est la clé privée des jetons : un secret. Le service
   d'accès la lit. `chmod 600 .env` : vous seul le lisez.
 - Mettez le certificat du nom du serveur d'appel dans `call/tls/fullchain.pem`, et sa clé
