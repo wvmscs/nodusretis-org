@@ -233,7 +233,7 @@ b2 set group-call-servers https://call.example.org:4443,https://call.example.org
 | `CALL_LISTEN` (`.env`) | où le routeur écoute dans son conteneur ; par défaut `[::]:4443` (IPv6 et IPv4) |
 | `CALL_IPV6` (`.env`) | `false` : le réseau du serveur d'appel n'a pas d'IPv6, pour un système sans IPv6 ; par défaut `true` |
 | `CALL_AUTH_PORTS` (`.env`) | où la machine publie le service d'accès ; par défaut `40005:8080` |
-| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` (`.env`) | où le service d'accès écoute dans son conteneur (une adresse ou un nom) ; par défaut : IPv6 et IPv4 (`::`), ou IPv4 seul (`0.0.0.0`) quand le conteneur n'a pas d'IPv6, et `8080` |
+| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` (`.env`) | où le service d'accès écoute dans son conteneur (une adresse ou un nom, ou plusieurs séparés par des virgules) ; par défaut : IPv6 et IPv4 (`::`), ou IPv4 seul (`0.0.0.0`) quand le conteneur n'a pas d'IPv6, et `8080` |
 | `CALL_AUTH_TRUSTED_PROXY` (`.env`) | l'adresse du proxy HTTPS, telle que le service d'accès la voit ; plusieurs séparées par des virgules ; vide (par défaut) : le service d'accès compte les demandes par adresse de la connexion |
 | `CALL_AUTH_ORIGINS` (`.env`) | les origines web qui peuvent demander un jeton, séparées par des virgules ; par défaut : aucune |
 | `CALL_AUTH_VERSION` (`.env`) | l'étiquette de l'image du service d'accès : `latest` (par défaut), ou un commit de la source pour rester sur cette version |

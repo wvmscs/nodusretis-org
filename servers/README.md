@@ -227,7 +227,7 @@ b2 set group-call-servers https://call.example.org:4443,https://call.example.org
 | `CALL_LISTEN` (`.env`) | where the router listens in its container; default `[::]:4443` (IPv6 and IPv4) |
 | `CALL_IPV6` (`.env`) | `false`: the network of the call server has no IPv6, for a system without IPv6; default `true` |
 | `CALL_AUTH_PORTS` (`.env`) | where the machine publishes the access service; default `40005:8080` |
-| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` (`.env`) | where the access service listens in its container (one address or name); default: IPv6 and IPv4 (`::`), or IPv4 only (`0.0.0.0`) when the container has no IPv6, and `8080` |
+| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` (`.env`) | where the access service listens in its container (one address or name, or several separated by commas); default: IPv6 and IPv4 (`::`), or IPv4 only (`0.0.0.0`) when the container has no IPv6, and `8080` |
 | `CALL_AUTH_TRUSTED_PROXY` (`.env`) | the address of the HTTPS proxy, as the access service sees it; several separated by commas; empty (default): the access service counts the requests per address of the connection |
 | `CALL_AUTH_ORIGINS` (`.env`) | the web origins that can ask for a token, separated by commas; default: none |
 | `CALL_AUTH_VERSION` (`.env`) | the tag of the image of the access service: `latest` (default), or a commit of the source to stay on that version |
