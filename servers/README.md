@@ -65,6 +65,14 @@ its addresses in `trusted_proxy` (relay) and `BLOSSOM2_TRUSTED_PROXY` (Blossom).
 
 Update: `docker compose pull && docker compose up -d`.
 
+IPv6: `compose.yaml` declares IPv6 on the network of the containers (`enable_ipv6`).
+The first update after this change recreates that network: run `docker compose down`,
+then `docker compose up -d`. With Docker without root (rootless), the containers reach
+IPv6 addresses only when RootlessKit routes IPv6: put
+`DOCKERD_ROOTLESS_ROOTLESSKIT_FLAGS=--ipv6` in the environment of the user's `docker`
+service, with the network driver `slirp4netns`
+([RootlessKit, network](https://github.com/rootless-containers/rootlesskit/blob/master/docs/network.md)).
+
 ## Settings of compose.yaml (optional `.env`)
 
 `<root>/.env` is a text file in the folder of `compose.yaml`, one line `NAME=value` per
