@@ -233,6 +233,88 @@ b2 set group-call-servers https://call.example.org:4443,https://call.example.org
 | `CALL_AUTH_ORIGINS` (`.env`) | the web origins that can ask for a token, separated by commas; default: none |
 | `CALL_AUTH_VERSION` (`.env`) | the tag of the image of the access service: `latest` (default), or a commit of the source to stay on that version |
 
+## Call server without Docker (optional)
+
+The package is not published yet: until it is, NodusRetis gives it to the operator.
+
+The same call server, for a Linux x86_64 server without Docker. It runs in an ordinary
+account (for example `call`) as three user services (`systemd --user`). Nothing is
+installed or run as root. The system needs glibc 2.28 or later: `ldd --version` shows
+it.
+
+| File | Contents |
+| --- | --- |
+| `nodusretis-call-<version>-linux-x86_64.tar.gz` | the package: the router (`moq-relay`), the token checker (`moq`), the access service (`nodusretis-call-auth`, Node.js inside), the user services and the model of the settings |
+| `SHA256SUMS` | the sum of the package |
+| `~/.config/b2/call.env` | the settings of the three services, and the private key of the tokens: a secret, readable by the account only |
+| `~/.config/b2/call/public.jwk` | the public key of the tokens; the token checker reads it |
+| `~/.config/b2/call/tls/fullchain.pem`, `~/.config/b2/call/tls/privkey.pem` | the certificate of the name of the router, and its private key |
+
+All the steps are in the account. Log in to the account directly (`ssh`), not with `su`:
+the user services need the session of the account.
+
+| Step | Command | Result |
+| --- | --- | --- |
+| 1. Check | In the folder of the two files: `sha256sum -c SHA256SUMS` | `OK` |
+| 2. Extract | `tar -xzf nodusretis-call-<version>-linux-x86_64.tar.gz -C ~/.local` | `~/.local/bin/moq-relay --version` shows `0.22.3` |
+| 3. Settings and keys | See the commands below | `~/.config/b2/call.env` has a line `CALL_AUTH_PRIVATE_KEY=` with a value |
+| 4. Certificate | Put the certificate and its key in `~/.config/b2/call/tls/` | — |
+| 5. Proxy | In `~/.config/b2/call.env`: `CALL_AUTH_TRUSTED_PROXY=` the address of the HTTPS proxy, as this machine sees it | — |
+| 6. Start | `systemctl --user daemon-reload` then `systemctl --user enable --now nodusretis-call-checker nodusretis-call-router nodusretis-call-auth` | `systemctl --user status 'nodusretis-call-*'`: three services `active (running)`; `curl -s http://[::1]:40005/health` answers `{"status":"ok"}` |
+| 7. Without an open session | `loginctl enable-linger call` (the administrator of the server, once) | The services run after a reboot |
+
+Step 3:
+
+```sh
+mkdir -p ~/.config/b2/call/tls
+install -m 600 ~/.local/share/doc/nodusretis-call/call.env ~/.config/b2/call.env
+key="$(~/.local/bin/moq auth generate --algorithm ES256 --out /dev/stdout --public ~/.config/b2/call/public.jwk)"
+sed -i "s|^CALL_AUTH_PRIVATE_KEY=.*|CALL_AUTH_PRIVATE_KEY=$key|" ~/.config/b2/call.env
+unset key
+```
+
+Step 4: the name of the router points to this machine, so the ACME challenge over HTTP
+(port 80) does not apply. Use the DNS challenge of your ACME client, in this account. The
+router reads a renewed certificate again: no restart.
+
+The name of the router has an `AAAA` record (IPv6). An app without IPv6 cannot join the
+router. Open in the firewall of the machine: port 4443, UDP and TCP, in IPv6 (and in
+IPv4 if the router has an `A` record); port 40005, TCP, for the HTTPS proxy only.
+
+The HTTPS proxy sends `https://<name>/auth` to `http://<this machine>:40005/auth`. It keeps
+the path `/auth` and the `Host` header of the request: the access service compares them
+with the address signed in the NIP-98 event. The name of the access service can be the
+name of another server, for example the one of a relay. A proxy that comes in IPv4 is
+seen with its IPv4 address: give this address in `CALL_AUTH_TRUSTED_PROXY`.
+`journalctl --user -u nodusretis-call-auth` shows the address of the client (`"ip"`) for
+each request.
+
+The users give the two addresses to their node, in this form: router, then access service.
+
+```sh
+b2 set group-call-servers https://call.example.org:4443,https://relay.example.org/auth
+```
+
+The settings are in `~/.config/b2/call.env`. A line that starts with `#` shows the default
+value. After a change: `systemctl --user restart nodusretis-call-router
+nodusretis-call-checker nodusretis-call-auth`.
+
+| Variable | Contents |
+| --- | --- |
+| `CALL_AUTH_PRIVATE_KEY` | the private key of the tokens; required |
+| `CALL_LISTEN` | where the router listens, UDP and TCP; default `[::]:4443` (IPv6 and IPv4) |
+| `CALL_TLS_CERT`, `CALL_TLS_KEY` | the certificate and its key; default in `~/.config/b2/call/tls/` |
+| `CALL_PUBLIC_KEY` | the public key of the tokens; default `~/.config/b2/call/public.jwk` |
+| `CALL_CHECKER_SOCKET` | the Unix socket of the token checker; default `nodusretis-call/checker.sock` in the folder of the account under `/run/user` |
+| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` | where the access service listens (one address or name, or several separated by commas); default IPv6 and IPv4 (`::`), and `40005` |
+| `CALL_AUTH_TRUSTED_PROXY` | the address of the HTTPS proxy; several separated by commas; empty (default): the access service counts the requests per address of the connection |
+| `CALL_AUTH_ORIGINS` | the web origins that can ask for a token, separated by commas; default: none |
+
+Messages: `journalctl --user -u nodusretis-call-router` (and `-checker`, `-auth`). Update:
+steps 1 and 2 with the new package, then `systemctl --user daemon-reload` and the restart
+above. Removal: `systemctl --user disable --now` the three services, then delete the files
+of the package in `~/.local` (`tar -tzf` of the package lists them) and `~/.config/b2/call*`.
+
 ## Supervision agent (optional)
 
 For an operator who agreed with NodusRetis to share the state of their servers. The agent

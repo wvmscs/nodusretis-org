@@ -238,6 +238,92 @@ b2 set group-call-servers https://call.example.org:4443,https://call.example.org
 | `CALL_AUTH_ORIGINS` (`.env`) | les origines web qui peuvent demander un jeton, séparées par des virgules ; par défaut : aucune |
 | `CALL_AUTH_VERSION` (`.env`) | l'étiquette de l'image du service d'accès : `latest` (par défaut), ou un commit de la source pour rester sur cette version |
 
+## Serveur d'appel sans Docker (facultatif)
+
+Le paquet n'est pas encore publié : jusqu'à sa publication, NodusRetis le remet à
+l'exploitant.
+
+Le même serveur d'appel, pour un serveur Linux x86_64 sans Docker. Il tourne dans un
+compte ordinaire (par exemple `call`), en trois services de l'utilisateur
+(`systemd --user`). Rien n'est installé ni lancé en root. Le système exige la glibc 2.28
+ou plus récente : `ldd --version` l'affiche.
+
+| Fichier | Contenu |
+| --- | --- |
+| `nodusretis-call-<version>-linux-x86_64.tar.gz` | le paquet : le routeur (`moq-relay`), le vérificateur de jetons (`moq`), le service d'accès (`nodusretis-call-auth`, Node.js inclus), les services de l'utilisateur et le modèle des réglages |
+| `SHA256SUMS` | la somme du paquet |
+| `~/.config/b2/call.env` | les réglages des trois services, et la clé privée des jetons : un secret, lisible par le compte seul |
+| `~/.config/b2/call/public.jwk` | la clé publique des jetons ; le vérificateur de jetons la lit |
+| `~/.config/b2/call/tls/fullchain.pem`, `~/.config/b2/call/tls/privkey.pem` | le certificat du nom du routeur, et sa clé privée |
+
+Toutes les étapes se font dans le compte. Connectez-vous directement au compte (`ssh`),
+pas avec `su` : les services de l'utilisateur ont besoin de la session du compte.
+
+| Étape | Commande | Résultat |
+| --- | --- | --- |
+| 1. Vérifier | Dans le dossier des deux fichiers : `sha256sum -c SHA256SUMS` | `OK` |
+| 2. Extraire | `tar -xzf nodusretis-call-<version>-linux-x86_64.tar.gz -C ~/.local` | `~/.local/bin/moq-relay --version` affiche `0.22.3` |
+| 3. Réglages et clés | Voir les commandes ci-dessous | `~/.config/b2/call.env` a une ligne `CALL_AUTH_PRIVATE_KEY=` avec une valeur |
+| 4. Certificat | Mettez le certificat et sa clé dans `~/.config/b2/call/tls/` | — |
+| 5. Proxy | Dans `~/.config/b2/call.env` : `CALL_AUTH_TRUSTED_PROXY=` l'adresse du proxy HTTPS, telle que cette machine la voit | — |
+| 6. Démarrer | `systemctl --user daemon-reload` puis `systemctl --user enable --now nodusretis-call-checker nodusretis-call-router nodusretis-call-auth` | `systemctl --user status 'nodusretis-call-*'` : trois services `active (running)` ; `curl -s http://[::1]:40005/health` répond `{"status":"ok"}` |
+| 7. Sans session ouverte | `loginctl enable-linger call` (l'administrateur du serveur, une fois) | Les services tournent après un redémarrage |
+
+Étape 3 :
+
+```sh
+mkdir -p ~/.config/b2/call/tls
+install -m 600 ~/.local/share/doc/nodusretis-call/call.env ~/.config/b2/call.env
+key="$(~/.local/bin/moq auth generate --algorithm ES256 --out /dev/stdout --public ~/.config/b2/call/public.jwk)"
+sed -i "s|^CALL_AUTH_PRIVATE_KEY=.*|CALL_AUTH_PRIVATE_KEY=$key|" ~/.config/b2/call.env
+unset key
+```
+
+Étape 4 : le nom du routeur pointe vers cette machine ; le défi ACME par HTTP (port 80) ne
+s'applique donc pas. Utilisez le défi DNS de votre client ACME, dans ce compte. Le routeur
+relit un certificat renouvelé : pas de redémarrage.
+
+Le nom du routeur a un enregistrement `AAAA` (IPv6). Une appli sans IPv6 ne peut pas
+joindre le routeur. Ouvrez dans le pare-feu de la machine : le port 4443, UDP et TCP, en
+IPv6 (et en IPv4 si le routeur a un enregistrement `A`) ; le port 40005, TCP, pour le
+proxy HTTPS seulement.
+
+Le proxy HTTPS envoie `https://<nom>/auth` vers `http://<cette machine>:40005/auth`. Il garde
+le chemin `/auth` et l'en-tête `Host` de la demande : le service d'accès les compare avec
+l'adresse signée dans l'événement NIP-98. Le nom du service d'accès peut être celui d'un
+autre serveur, par exemple celui d'un relais. Un proxy qui arrive en IPv4 est vu avec son
+adresse IPv4 : donnez cette adresse dans `CALL_AUTH_TRUSTED_PROXY`.
+`journalctl --user -u nodusretis-call-auth` affiche l'adresse du client (`"ip"`) pour chaque
+demande.
+
+Les utilisateurs donnent les deux adresses à leur nœud, sous cette forme : routeur, puis
+service d'accès.
+
+```sh
+b2 set group-call-servers https://call.example.org:4443,https://relay.example.org/auth
+```
+
+Les réglages sont dans `~/.config/b2/call.env`. Une ligne qui commence par `#` montre la
+valeur par défaut. Après un changement : `systemctl --user restart nodusretis-call-router
+nodusretis-call-checker nodusretis-call-auth`.
+
+| Variable | Contenu |
+| --- | --- |
+| `CALL_AUTH_PRIVATE_KEY` | la clé privée des jetons ; obligatoire |
+| `CALL_LISTEN` | où le routeur écoute, en UDP et en TCP ; par défaut `[::]:4443` (IPv6 et IPv4) |
+| `CALL_TLS_CERT`, `CALL_TLS_KEY` | le certificat et sa clé ; par défaut dans `~/.config/b2/call/tls/` |
+| `CALL_PUBLIC_KEY` | la clé publique des jetons ; par défaut `~/.config/b2/call/public.jwk` |
+| `CALL_CHECKER_SOCKET` | le socket Unix du vérificateur de jetons ; par défaut `nodusretis-call/checker.sock` dans le dossier du compte sous `/run/user` |
+| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` | où le service d'accès écoute (une adresse ou un nom, ou plusieurs séparés par des virgules) ; par défaut IPv6 et IPv4 (`::`), et `40005` |
+| `CALL_AUTH_TRUSTED_PROXY` | l'adresse du proxy HTTPS ; plusieurs séparées par des virgules ; vide (par défaut) : le service d'accès compte les demandes par adresse de la connexion |
+| `CALL_AUTH_ORIGINS` | les origines web qui peuvent demander un jeton, séparées par des virgules ; par défaut : aucune |
+
+Messages : `journalctl --user -u nodusretis-call-router` (et `-checker`, `-auth`). Mise à
+jour : étapes 1 et 2 avec le nouveau paquet, puis `systemctl --user daemon-reload` et le
+redémarrage ci-dessus. Retrait : `systemctl --user disable --now` les trois services, puis
+effacez les fichiers du paquet dans `~/.local` (`tar -tzf` du paquet les liste) et
+`~/.config/b2/call*`.
+
 ## Agent de supervision (facultatif)
 
 Pour un exploitant qui a convenu avec NodusRetis de partager l'état de ses serveurs.
