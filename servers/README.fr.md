@@ -101,8 +101,9 @@ Deux points de plus pour Docker sans root :
   `ports` : un port publié sur `[::1]` ou `127.0.0.1` est écouté sur toutes les interfaces
   IPv4 ([RootlessKit, pilotes de ports](https://github.com/rootless-containers/rootlesskit/blob/master/docs/port.md) :
   « This may expose ports that were not intended to be reachable from the host »).
-  Passez à `slirp4netns` comme ci-dessus avant de publier un port sur la seule boucle
-  locale.
+  Avant de publier un port sur la seule boucle locale, passez à `slirp4netns` comme
+  ci-dessus. Puis vérifiez avec `ss -ltn` que la machine écoute ce port seulement sur
+  `127.0.0.1` ou `[::1]`.
 - Le relais et le serveur Blossom lisent l'adresse du proxy HTTPS (`trusted_proxy`,
   `BLOSSOM2_TRUSTED_PROXY`). Avec `slirp4netns`, ils voient cette adresse seulement si le
   relais en espace utilisateur de Docker est coupé (RootlessKit 3.0 ou plus) : mettez
