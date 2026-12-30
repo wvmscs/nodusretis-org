@@ -173,6 +173,10 @@ It has four services:
 
 The router and the token checker run without root.
 
+The call server takes IPv6 and IPv4. It needs Docker Engine 27.0 or later: this version
+gives an IPv6 subnet to the network of the call server. On a machine whose system has no
+IPv6 at all, set in `.env`: `CALL_IPV6=false` and `CALL_LISTEN=0.0.0.0:4443`.
+
 Next to `compose.yaml`:
 
 ```sh
@@ -194,7 +198,9 @@ chmod 600 .env
 In `.env`, add `compose.call.yaml` to `COMPOSE_FILE` (for example
 `COMPOSE_FILE=compose.yaml:compose.call.yaml`).
 
-Open in the firewall of the machine: port 4443, UDP and TCP. Put the HTTPS proxy in front
+Give the name of the call server an `AAAA` record (IPv6) and, if the machine has one, an
+`A` record (IPv4). Open in the firewall of the machine: port 4443, UDP and TCP, in IPv6
+and in IPv4. Put the HTTPS proxy in front
 of port 40005 (the access service), for example at `https://call.example.org/auth`.
 The proxy keeps the `Host` header of the request: the access service compares it with
 the address signed in the NIP-98 event. In `.env`, give the address of the proxy as the
@@ -218,9 +224,10 @@ b2 set group-call-servers https://call.example.org:4443,https://call.example.org
 | `call/tls/fullchain.pem`, `call/tls/privkey.pem` | the certificate of the call server and its private key |
 | `CALL_AUTH_PRIVATE_KEY` (`.env`) | the private key of the tokens; required |
 | `CALL_PORTS_UDP`, `CALL_PORTS_TCP` (`.env`) | where the machine publishes the router; default `4443:4443/udp`, `4443:4443/tcp` |
-| `CALL_LISTEN` (`.env`) | where the router listens in its container; default `0.0.0.0:4443` |
+| `CALL_LISTEN` (`.env`) | where the router listens in its container; default `[::]:4443` (IPv6 and IPv4) |
+| `CALL_IPV6` (`.env`) | `false`: the network of the call server has no IPv6, for a system without IPv6; default `true` |
 | `CALL_AUTH_PORTS` (`.env`) | where the machine publishes the access service; default `40005:8080` |
-| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` (`.env`) | where the access service listens in its container (one address or name); default `0.0.0.0` and `8080` |
+| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` (`.env`) | where the access service listens in its container (one address or name); default: IPv6 and IPv4 (`::`), or IPv4 only (`0.0.0.0`) when the container has no IPv6, and `8080` |
 | `CALL_AUTH_TRUSTED_PROXY` (`.env`) | the address of the HTTPS proxy, as the access service sees it; several separated by commas; empty (default): the access service counts the requests per address of the connection |
 | `CALL_AUTH_ORIGINS` (`.env`) | the web origins that can ask for a token, separated by commas; default: none |
 | `CALL_AUTH_VERSION` (`.env`) | the tag of the image of the access service: `latest` (default), or a commit of the source to stay on that version |

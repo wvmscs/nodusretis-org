@@ -177,6 +177,11 @@ l'entendre. Il a quatre services :
 
 Le routeur et le vérificateur de jetons tournent sans root.
 
+Le serveur d'appel prend IPv6 et IPv4. Il exige Docker Engine 27.0 ou plus récent : cette
+version donne un sous-réseau IPv6 au réseau du serveur d'appel. Sur une machine dont le
+système n'a pas du tout d'IPv6, réglez dans `.env` : `CALL_IPV6=false` et
+`CALL_LISTEN=0.0.0.0:4443`.
+
 À côté de `compose.yaml` :
 
 ```sh
@@ -198,7 +203,9 @@ chmod 600 .env
 Dans `.env`, ajoutez `compose.call.yaml` à `COMPOSE_FILE` (par exemple
 `COMPOSE_FILE=compose.yaml:compose.call.yaml`).
 
-Ouvrez dans le pare-feu de la machine : le port 4443, UDP et TCP. Mettez le proxy HTTPS
+Donnez au nom du serveur d'appel un enregistrement `AAAA` (IPv6) et, si la machine en a
+une, un enregistrement `A` (IPv4). Ouvrez dans le pare-feu de la machine : le port 4443,
+UDP et TCP, en IPv6 et en IPv4. Mettez le proxy HTTPS
 devant le port 40005 (le service d'accès), par exemple à `https://call.example.org/auth`.
 Le proxy garde l'en-tête `Host` de la demande : le service d'accès le compare à l'adresse
 signée dans l'événement NIP-98. Dans `.env`, donnez l'adresse du proxy telle que le
@@ -223,9 +230,10 @@ b2 set group-call-servers https://call.example.org:4443,https://call.example.org
 | `call/tls/fullchain.pem`, `call/tls/privkey.pem` | le certificat du serveur d'appel et sa clé privée |
 | `CALL_AUTH_PRIVATE_KEY` (`.env`) | la clé privée des jetons ; obligatoire |
 | `CALL_PORTS_UDP`, `CALL_PORTS_TCP` (`.env`) | où la machine publie le routeur ; par défaut `4443:4443/udp`, `4443:4443/tcp` |
-| `CALL_LISTEN` (`.env`) | où le routeur écoute dans son conteneur ; par défaut `0.0.0.0:4443` |
+| `CALL_LISTEN` (`.env`) | où le routeur écoute dans son conteneur ; par défaut `[::]:4443` (IPv6 et IPv4) |
+| `CALL_IPV6` (`.env`) | `false` : le réseau du serveur d'appel n'a pas d'IPv6, pour un système sans IPv6 ; par défaut `true` |
 | `CALL_AUTH_PORTS` (`.env`) | où la machine publie le service d'accès ; par défaut `40005:8080` |
-| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` (`.env`) | où le service d'accès écoute dans son conteneur (une adresse ou un nom) ; par défaut `0.0.0.0` et `8080` |
+| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` (`.env`) | où le service d'accès écoute dans son conteneur (une adresse ou un nom) ; par défaut : IPv6 et IPv4 (`::`), ou IPv4 seul (`0.0.0.0`) quand le conteneur n'a pas d'IPv6, et `8080` |
 | `CALL_AUTH_TRUSTED_PROXY` (`.env`) | l'adresse du proxy HTTPS, telle que le service d'accès la voit ; plusieurs séparées par des virgules ; vide (par défaut) : le service d'accès compte les demandes par adresse de la connexion |
 | `CALL_AUTH_ORIGINS` (`.env`) | les origines web qui peuvent demander un jeton, séparées par des virgules ; par défaut : aucune |
 | `CALL_AUTH_VERSION` (`.env`) | l'étiquette de l'image du service d'accès : `latest` (par défaut), ou un commit de la source pour rester sur cette version |
