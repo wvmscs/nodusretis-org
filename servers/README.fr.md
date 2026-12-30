@@ -201,7 +201,7 @@ chmod 600 .env
   `docker compose up -d --force-recreate call_tls call_router`.
 
 Dans `.env`, ajoutez `compose.call.yaml` à `COMPOSE_FILE` (par exemple
-`COMPOSE_FILE=compose.yaml:compose.call.yaml`).
+`COMPOSE_FILE=compose.yaml:compose.call.yaml`). Sans relais sur la machine : `COMPOSE_FILE=compose.call.yaml`.
 
 Donnez au nom du serveur d'appel un enregistrement `AAAA` (IPv6) et, si la machine en a
 une, un enregistrement `A` (IPv4). Ouvrez dans le pare-feu de la machine : le port 4443,

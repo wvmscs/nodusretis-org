@@ -196,7 +196,8 @@ chmod 600 .env
   `docker compose up -d --force-recreate call_tls call_router`.
 
 In `.env`, add `compose.call.yaml` to `COMPOSE_FILE` (for example
-`COMPOSE_FILE=compose.yaml:compose.call.yaml`).
+`COMPOSE_FILE=compose.yaml:compose.call.yaml`). Without a relay on the machine:
+`COMPOSE_FILE=compose.call.yaml`.
 
 Give the name of the call server an `AAAA` record (IPv6) and, if the machine has one, an
 `A` record (IPv4). Open in the firewall of the machine: port 4443, UDP and TCP, in IPv6
