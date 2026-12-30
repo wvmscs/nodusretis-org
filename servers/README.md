@@ -67,11 +67,31 @@ Update: `docker compose pull && docker compose up -d`.
 
 IPv6: `compose.yaml` declares IPv6 on the network of the containers (`enable_ipv6`).
 The first update after this change recreates that network: run `docker compose down`,
-then `docker compose up -d`. With Docker without root (rootless), the containers reach
-IPv6 addresses only when RootlessKit routes IPv6: put
-`DOCKERD_ROOTLESS_ROOTLESSKIT_FLAGS=--ipv6` in the environment of the user's `docker`
-service, with the network driver `slirp4netns`
+then `docker compose up -d`.
+
+Docker without root (rootless) only: the containers reach IPv6 addresses only when
+RootlessKit routes IPv6, with the network driver `slirp4netns` (version 0.4.0 or later,
+installed by the administrator of the machine). RootlessKit calls this option
+experimental
 ([RootlessKit, network](https://github.com/rootless-containers/rootlesskit/blob/master/docs/network.md)).
+
+1. Create `~/.config/systemd/user/docker.service.d/override.conf`, the settings of the
+   user's `docker` service:
+
+   ```ini
+   [Service]
+   Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns"
+   Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_FLAGS=--ipv6"
+   ```
+
+2. Restart Docker. The containers stop; start them again:
+
+   ```sh
+   systemctl --user daemon-reload && systemctl --user restart docker
+   docker compose up -d
+   ```
+
+Result: `pgrep -a rootlesskit` shows `--net=slirp4netns` and `--ipv6`.
 
 ## Settings of compose.yaml (optional `.env`)
 
