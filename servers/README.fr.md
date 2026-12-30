@@ -94,6 +94,25 @@ option est expérimentale
 
 Résultat : `pgrep -a rootlesskit` montre `--net=slirp4netns` et `--ipv6`.
 
+Deux points de plus pour Docker sans root :
+
+- Avec le pilote réseau `pasta` et le pilote de ports `implicit` (le choix par défaut
+  quand `slirp4netns` n'est pas installé), Docker ne garde pas l'adresse d'une ligne
+  `ports` : un port publié sur `[::1]` ou `127.0.0.1` est écouté sur toutes les interfaces
+  IPv4 ([RootlessKit, pilotes de ports](https://github.com/rootless-containers/rootlesskit/blob/master/docs/port.md) :
+  « This may expose ports that were not intended to be reachable from the host »).
+  Passez à `slirp4netns` comme ci-dessus avant de publier un port sur la seule boucle
+  locale.
+- Le relais et le serveur Blossom lisent l'adresse du proxy HTTPS (`trusted_proxy`,
+  `BLOSSOM2_TRUSTED_PROXY`). Avec `slirp4netns`, ils voient cette adresse seulement si le
+  relais en espace utilisateur de Docker est coupé (RootlessKit 3.0 ou plus) : mettez
+  `{"userland-proxy": false}` dans `~/.config/docker/daemon.json`, puis
+  `systemctl --user restart docker` et `docker compose up -d`. Le module du noyau
+  `br_netfilter` peut aussi être nécessaire ; le charger est une tâche de l'administrateur
+  de la machine ([Docker, mode sans root, dépannage](https://docs.docker.com/engine/security/rootless/troubleshoot/)).
+  Résultat attendu : le journal du relais montre l'adresse du proxy, pas celle de la
+  passerelle de Docker.
+
 ## Réglages de compose.yaml (`.env` facultatif)
 
 `<racine>/.env` est un fichier texte dans le dossier de `compose.yaml`, une ligne
