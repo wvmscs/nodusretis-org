@@ -252,7 +252,8 @@ ou plus récente : `ldd --version` l'affiche.
 | --- | --- |
 | `nodusretis-call-<version>-linux-x86_64.tar.gz` | le paquet : le routeur (`moq-relay`), le vérificateur de jetons (`moq`), le service d'accès (`nodusretis-call-auth`, Node.js inclus), les services de l'utilisateur et le modèle des réglages |
 | `SHA256SUMS` | la somme du paquet |
-| `~/.config/b2/call.env` | les réglages des trois services, et la clé privée des jetons : un secret, lisible par le compte seul |
+| `~/.config/b2/call.env` | les réglages des trois services |
+| `~/.config/b2/call/private.env` | la clé privée des jetons : un secret, lisible par le compte seul ; seul le service d'accès la lit |
 | `~/.config/b2/call/public.jwk` | la clé publique des jetons ; le vérificateur de jetons la lit |
 | `~/.config/b2/call/tls/fullchain.pem`, `~/.config/b2/call/tls/privkey.pem` | le certificat du nom du routeur, et sa clé privée |
 
@@ -263,21 +264,23 @@ pas avec `su` : les services de l'utilisateur ont besoin de la session du compte
 | --- | --- | --- |
 | 1. Vérifier | Dans le dossier des deux fichiers : `sha256sum -c SHA256SUMS` | `OK` |
 | 2. Extraire | `tar -xzf nodusretis-call-<version>-linux-x86_64.tar.gz -C ~/.local` | `~/.local/bin/moq-relay --version` affiche `0.22.3` |
-| 3. Réglages et clés | Voir les commandes ci-dessous | `~/.config/b2/call.env` a une ligne `CALL_AUTH_PRIVATE_KEY=` avec une valeur |
+| 3. Réglages et clés | Voir les commandes ci-dessous | `~/.config/b2/call/private.env` a une ligne `CALL_AUTH_PRIVATE_KEY=` avec une valeur |
 | 4. Certificat | Mettez le certificat et sa clé dans `~/.config/b2/call/tls/` | — |
 | 5. Proxy | Dans `~/.config/b2/call.env` : `CALL_AUTH_TRUSTED_PROXY=` l'adresse du proxy HTTPS, telle que cette machine la voit | — |
-| 6. Démarrer | `systemctl --user daemon-reload` puis `systemctl --user enable --now nodusretis-call-checker nodusretis-call-router nodusretis-call-auth` | `systemctl --user status 'nodusretis-call-*'` : trois services `active (running)` ; `curl -s http://[::1]:40005/health` répond `{"status":"ok"}` |
-| 7. Sans session ouverte | `loginctl enable-linger call` (l'administrateur du serveur, une fois) | Les services tournent après un redémarrage |
+| 6. Démarrer | `systemctl --user daemon-reload` puis `systemctl --user enable --now nodusretis-call-checker nodusretis-call-router nodusretis-call-auth` | `systemctl --user status 'nodusretis-call-*'` : trois services `active (running)` ; avec les réglages par défaut, `curl -s http://[::1]:40005/health` répond `{"status":"ok"}` |
+| 7. Sans session ouverte | `loginctl enable-linger call` (par le compte lui-même si le système le permet, sinon par l'administrateur du serveur ; une fois) | `loginctl show-user call -p Linger` affiche `Linger=yes` ; les services tournent après un redémarrage |
 
 Étape 3 :
 
 ```sh
 mkdir -p ~/.config/b2/call/tls
 install -m 600 ~/.local/share/doc/nodusretis-call/call.env ~/.config/b2/call.env
-key="$(~/.local/bin/moq auth generate --algorithm ES256 --out /dev/stdout --public ~/.config/b2/call/public.jwk)"
-sed -i "s|^CALL_AUTH_PRIVATE_KEY=.*|CALL_AUTH_PRIVATE_KEY=$key|" ~/.config/b2/call.env
-unset key
+(umask 077 && printf 'CALL_AUTH_PRIVATE_KEY=%s\n' "$(~/.local/bin/moq auth generate --algorithm ES256 \
+  --out /dev/stdout --public ~/.config/b2/call/public.jwk)" > ~/.config/b2/call/private.env)
 ```
+
+La clé privée va de `moq auth generate` au fichier par le shell seulement : elle n'est
+jamais un argument d'une commande.
 
 Étape 4 : le nom du routeur pointe vers cette machine ; le défi ACME par HTTP (port 80) ne
 s'applique donc pas. Utilisez le défi DNS de votre client ACME, dans ce compte. Le routeur
@@ -309,7 +312,7 @@ nodusretis-call-checker nodusretis-call-auth`.
 
 | Variable | Contenu |
 | --- | --- |
-| `CALL_AUTH_PRIVATE_KEY` | la clé privée des jetons ; obligatoire |
+| `CALL_AUTH_PRIVATE_KEY` (`~/.config/b2/call/private.env`) | la clé privée des jetons ; obligatoire |
 | `CALL_LISTEN` | où le routeur écoute, en UDP et en TCP ; par défaut `[::]:4443` (IPv6 et IPv4) |
 | `CALL_TLS_CERT`, `CALL_TLS_KEY` | le certificat et sa clé ; par défaut dans `~/.config/b2/call/tls/` |
 | `CALL_PUBLIC_KEY` | la clé publique des jetons ; par défaut `~/.config/b2/call/public.jwk` |
@@ -322,7 +325,7 @@ Messages : `journalctl --user -u nodusretis-call-router` (et `-checker`, `-auth`
 jour : étapes 1 et 2 avec le nouveau paquet, puis `systemctl --user daemon-reload` et le
 redémarrage ci-dessus. Retrait : `systemctl --user disable --now` les trois services, puis
 effacez les fichiers du paquet dans `~/.local` (`tar -tzf` du paquet les liste) et
-`~/.config/b2/call*`.
+`~/.config/b2/call.env`, `~/.config/b2/call/`.
 
 ## Agent de supervision (facultatif)
 
