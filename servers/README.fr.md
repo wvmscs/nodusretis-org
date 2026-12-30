@@ -159,6 +159,10 @@ Le serveur utilise le réseau de la machine (`network_mode: host`). Un changemen
 
 ## Serveur d'appel des appels de groupe (facultatif)
 
+L'image `ghcr.io/wvmscs/nodusretis-call-auth` n'est pas encore publiée. Jusqu'à sa
+publication, `docker compose up -d` avec `compose.call.yaml` s'arrête sur une erreur :
+l'image ne peut pas être téléchargée.
+
 Le serveur d'appel copie la voix de chaque participant d'un appel de groupe vers les autres
 participants. Dans un canal fermé, les applis chiffrent la voix : le serveur ne peut pas
 l'entendre. Il a quatre services :

@@ -155,6 +155,10 @@ The server uses the network of the machine (`network_mode: host`). A change of
 
 ## Call server of the group calls (optional)
 
+The image `ghcr.io/wvmscs/nodusretis-call-auth` is not published yet. Until it is,
+`docker compose up -d` with `compose.call.yaml` stops on an error: the image cannot be
+downloaded.
+
 The call server copies the voice of each participant of a group call to the other
 participants. In a closed channel, the apps encrypt the voice: the server cannot hear it.
 It has four services:
