@@ -294,7 +294,7 @@ d'appel et `NOM` par le nom du routeur.
 
 1. Dans le compte : `mkdir -p ~/.config/b2/call/tls && chmod 700 ~/.config/b2/call/tls`
 2. En root : `apt install certbot`
-3. En root, le script de copie `/usr/local/sbin/call-cert.sh` (mode 755) :
+3. En root, le script de copie `/usr/local/sbin/call-cert.sh` (mode 755). `D` est dans le dossier personnel du compte : changez `/home/COMPTE` si ce dossier est ailleurs.
 
 ```sh
 #!/bin/sh
@@ -305,7 +305,7 @@ install -o COMPTE -g COMPTE -m 600 "$RENEWED_LINEAGE/privkey.pem" "$D/privkey.pe
 ```
 
 4. En root : `certbot certonly --standalone -d NOM --deploy-hook /usr/local/sbin/call-cert.sh`
-5. Résultat : `ls -l ~/.config/b2/call/tls` montre les deux fichiers de `COMPTE` ;
+5. Résultat : dans le compte, `ls -l ~/.config/b2/call/tls` montre les deux fichiers de `COMPTE` ;
    `certbot renew --dry-run` réussit ; `systemctl list-timers | grep certbot` montre
    `certbot.timer`, qui renouvelle le certificat.
 

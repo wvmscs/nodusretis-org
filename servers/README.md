@@ -288,7 +288,7 @@ and `NAME` with the router's name.
 
 1. In the account: `mkdir -p ~/.config/b2/call/tls && chmod 700 ~/.config/b2/call/tls`
 2. As root: `apt install certbot`
-3. As root, the copy script `/usr/local/sbin/call-cert.sh` (mode 755):
+3. As root, the copy script `/usr/local/sbin/call-cert.sh` (mode 755). `D` is in the home folder of the account: change `/home/ACCOUNT` if that folder is elsewhere.
 
 ```sh
 #!/bin/sh
@@ -299,7 +299,7 @@ install -o ACCOUNT -g ACCOUNT -m 600 "$RENEWED_LINEAGE/privkey.pem" "$D/privkey.
 ```
 
 4. As root: `certbot certonly --standalone -d NAME --deploy-hook /usr/local/sbin/call-cert.sh`
-5. Result: `ls -l ~/.config/b2/call/tls` shows the two files of `ACCOUNT`;
+5. Result: in the account, `ls -l ~/.config/b2/call/tls` shows the two files of `ACCOUNT`;
    `certbot renew --dry-run` succeeds; `systemctl list-timers | grep certbot` shows
    `certbot.timer`, which renews the certificate.
 
