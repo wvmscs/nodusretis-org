@@ -1,0 +1,112 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Optional: the call server of the group calls. It copies the voice of each participant
+# to the other participants of a call. In a closed channel, the apps encrypt the voice:
+# the server cannot hear it.
+# Four services, from published images (nothing is cloned or compiled here):
+#   call_router   the MoQ router (moq-relay, https://github.com/moq-dev/moq,
+#                 MIT or Apache-2.0); it holds its own TLS certificate
+#   call_checker  the token checker (moq auth serve, same project); the router asks it
+#                 for each session
+#   call_auth     the access service (moq-auth of Nests, https://github.com/nostrnests/nests,
+#                 MIT; changed for NodusRetis); it checks a NIP-98 event and gives a token
+#   call_tls      copies call/tls/ for the account of the router, then stops (busybox)
+#
+# Files, next to compose.yaml:
+#   compose.call.yaml      this file
+#   .env                   COMPOSE_FILE, CALL_AUTH_PRIVATE_KEY (see README.md)
+#   call/public.jwk        the public key of the tokens (written by "moq auth generate")
+#   call/tls/fullchain.pem the certificate of the name of the call server
+#   call/tls/privkey.pem   its private key
+#
+# The router and the token checker run as the account of their images (65532), without
+# root. call_tls copies the certificate into the volume call_tls for this account, then
+# stops. The router asks the token checker through a Unix socket, in the volume
+# call_socket. The token checker publishes no port.
+services:
+  # Copies call/tls/ into the volume call_tls, readable by the account 65532 only, then
+  # stops. Run again after a renewal of the certificate (see README.md).
+  call_tls:
+    image: "docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028"
+    restart: "no"
+    network_mode: none
+    volumes:
+      - ./call/tls:/in:ro,Z
+      - call_tls:/tls
+    command:
+      - "sh"
+      - "-ec"
+      - "cp /in/fullchain.pem /in/privkey.pem /tls/ && chown 65532:65532 /tls/fullchain.pem /tls/privkey.pem && chmod 0400 /tls/privkey.pem"
+
+  call_router:
+    image: "docker.io/moqdev/moq-relay:0.22.3@sha256:5373134cd0ca55e8ba92e05e388fcb0e6d840afd39021651829ab019798684a3"
+    restart: unless-stopped
+    ports:
+      - "${CALL_PORTS_UDP:-4443:4443/udp}"
+      - "${CALL_PORTS_TCP:-4443:4443/tcp}"
+    volumes:
+      - call_tls:/tls:ro
+      - call_socket:/tmp
+    command:
+      # QUIC (WebTransport) on UDP, WebSocket on TCP (Safari, iOS, the calls through Tor).
+      - "--listen=${CALL_LISTEN:-0.0.0.0:4443}"
+      - "--listen-tls-cert=/tls/fullchain.pem"
+      - "--listen-tls-key=/tls/privkey.pem"
+      - "--web-https-listen=${CALL_LISTEN:-0.0.0.0:4443}"
+      - "--web-https-cert=/tls/fullchain.pem"
+      - "--web-https-key=/tls/privkey.pem"
+      # The socket of the token checker: same account, mode 0755.
+      - "--auth-url=unix:///tmp/moq-auth.sock"
+    depends_on:
+      call_tls:
+        condition: service_completed_successfully
+      call_checker:
+        condition: service_started
+    logging:
+      driver: json-file
+      options:
+        max-size: "${LOG_MAX_SIZE:-10m}"
+        max-file: "${LOG_MAX_FILES:-5}"
+
+  call_checker:
+    image: "docker.io/moqdev/moq:0.22.4@sha256:d707d14b7c95e01de7261e7af6dcc5271d4b4110b122ab6faee6b0d018e8427d"
+    restart: unless-stopped
+    network_mode: none
+    volumes:
+      - ./call/public.jwk:/keys/public.jwk:ro,Z
+      # /tmp of the image is open to every account (mode 1777): the volume keeps this mode.
+      - call_socket:/tmp
+    command:
+      - "auth"
+      - "serve"
+      - "--key=/keys/public.jwk"
+      - "--listen=unix:///tmp/moq-auth.sock"
+    logging:
+      driver: json-file
+      options:
+        max-size: "${LOG_MAX_SIZE:-10m}"
+        max-file: "${LOG_MAX_FILES:-5}"
+
+  call_auth:
+    image: "ghcr.io/wvmscs/nodusretis-call-auth:${CALL_AUTH_VERSION:-latest}"
+    restart: unless-stopped
+    ports:
+      - "${CALL_AUTH_PORTS:-40005:8080}"
+    environment:
+      # The private key of the tokens: a secret, only in .env.
+      MOQ_AUTH_PRIVATE_KEY: "${CALL_AUTH_PRIVATE_KEY:?set CALL_AUTH_PRIVATE_KEY in .env}"
+      HOST: "${CALL_AUTH_HOST:-0.0.0.0}"
+      PORT: "${CALL_AUTH_PORT:-8080}"
+      ALLOWED_ORIGINS: "${CALL_AUTH_ORIGINS:-}"
+      # The address of the HTTPS proxy, as the service sees it (see README.md).
+      TRUSTED_PROXY: "${CALL_AUTH_TRUSTED_PROXY:-}"
+    logging:
+      driver: json-file
+      options:
+        max-size: "${LOG_MAX_SIZE:-10m}"
+        max-file: "${LOG_MAX_FILES:-5}"
+
+volumes:
+  call_socket:
+  call_tls:

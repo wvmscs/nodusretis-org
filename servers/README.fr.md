@@ -157,6 +157,75 @@ adresse.
 Le serveur utilise le réseau de la machine (`network_mode: host`). Un changement de
 `coturn/turnserver.conf` s'applique à `docker compose up -d coturn`.
 
+## Serveur d'appel des appels de groupe (facultatif)
+
+Le serveur d'appel copie la voix de chaque participant d'un appel de groupe vers les autres
+participants. Dans un canal fermé, les applis chiffrent la voix : le serveur ne peut pas
+l'entendre. Il a quatre services :
+
+- `call_router` : le routeur MoQ (image `moqdev/moq-relay`). Les applis s'y connectent sur
+  le port 4443 : UDP (QUIC) et TCP (WebSocket). Il tient son propre certificat TLS.
+- `call_checker` : le vérificateur de jetons (image `moqdev/moq`). Le routeur l'interroge
+  pour chaque session, par un socket Unix. Il ne publie aucun port.
+- `call_auth` : le service d'accès (image `ghcr.io/wvmscs/nodusretis-call-auth`). Une appli
+  lui envoie un événement NIP-98 ; il répond par un jeton pour le routeur, valable 600 s.
+- `call_tls` : copie le certificat pour le compte du routeur, puis s'arrête.
+
+Le routeur et le vérificateur de jetons tournent sans root.
+
+À côté de `compose.yaml` :
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.call.yaml
+mkdir -p call/tls
+printf 'CALL_AUTH_PRIVATE_KEY=%s\n' "$(docker run --rm moqdev/moq:0.22.4 auth generate \
+  --algorithm ES256 --out /dev/stdout --public /dev/stderr 2>call/public.jwk)" >> .env
+chmod 600 .env
+```
+
+- `call/public.jwk` est la clé publique des jetons. Le vérificateur de jetons la lit.
+  Contrôle : `cat call/public.jwk` montre une seule ligne de lettres, chiffres, `-` et `_`.
+- `CALL_AUTH_PRIVATE_KEY` dans `.env` est la clé privée des jetons : un secret. Le service
+  d'accès la lit. `chmod 600 .env` : vous seul le lisez.
+- Mettez le certificat du nom du serveur d'appel dans `call/tls/fullchain.pem`, et sa clé
+  privée dans `call/tls/privkey.pem`. Après un renouvellement du certificat :
+  `docker compose up -d --force-recreate call_tls call_router`.
+
+Dans `.env`, ajoutez `compose.call.yaml` à `COMPOSE_FILE` (par exemple
+`COMPOSE_FILE=compose.yaml:compose.call.yaml`).
+
+Ouvrez dans le pare-feu de la machine : le port 4443, UDP et TCP. Mettez le proxy HTTPS
+devant le port 40005 (le service d'accès), par exemple à `https://call.example.org/auth`.
+Le proxy garde l'en-tête `Host` de la demande : le service d'accès le compare à l'adresse
+signée dans l'événement NIP-98. Dans `.env`, donnez l'adresse du proxy telle que le
+service d'accès la voit, dans `CALL_AUTH_TRUSTED_PROXY` : le service lit alors l'adresse
+de chaque client dans `X-Forwarded-For`, et limite chaque client à 20 demandes par minute.
+`docker compose logs call_auth` montre cette adresse (`"ip"`) pour chaque demande.
+
+Démarrage : `docker compose up -d`. Résultat : `docker compose ps` montre `call_router`,
+`call_checker` et `call_auth` avec l'état `Up`, et
+`curl -s http://127.0.0.1:40005/health` répond `{"status":"ok"}`.
+
+Les utilisateurs donnent les deux adresses à leur nœud, sous cette forme : routeur, puis
+service d'accès.
+
+```sh
+b2 set group-call-servers https://call.example.org:4443,https://call.example.org/auth
+```
+
+| Fichier ou variable | Contenu |
+| --- | --- |
+| `call/public.jwk` | la clé publique des jetons |
+| `call/tls/fullchain.pem`, `call/tls/privkey.pem` | le certificat du serveur d'appel et sa clé privée |
+| `CALL_AUTH_PRIVATE_KEY` (`.env`) | la clé privée des jetons ; obligatoire |
+| `CALL_PORTS_UDP`, `CALL_PORTS_TCP` (`.env`) | où la machine publie le routeur ; par défaut `4443:4443/udp`, `4443:4443/tcp` |
+| `CALL_LISTEN` (`.env`) | où le routeur écoute dans son conteneur ; par défaut `0.0.0.0:4443` |
+| `CALL_AUTH_PORTS` (`.env`) | où la machine publie le service d'accès ; par défaut `40005:8080` |
+| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` (`.env`) | où le service d'accès écoute dans son conteneur (une adresse ou un nom) ; par défaut `0.0.0.0` et `8080` |
+| `CALL_AUTH_TRUSTED_PROXY` (`.env`) | l'adresse du proxy HTTPS, telle que le service d'accès la voit ; plusieurs séparées par des virgules ; vide (par défaut) : le service d'accès compte les demandes par adresse de la connexion |
+| `CALL_AUTH_ORIGINS` (`.env`) | les origines web qui peuvent demander un jeton, séparées par des virgules ; par défaut : aucune |
+| `CALL_AUTH_VERSION` (`.env`) | l'étiquette de l'image du service d'accès : `latest` (par défaut), ou un commit de la source pour rester sur cette version |
+
 ## Agent de supervision (facultatif)
 
 Pour un exploitant qui a convenu avec NodusRetis de partager l'état de ses serveurs.

@@ -11,6 +11,7 @@
 # data):
 #   compose.yaml
 #   compose.metrics.yaml      optional: the metrics (COMPOSE_FILE in .env)
+#   compose.call.yaml         optional: the call server of the group calls (COMPOSE_FILE)
 #   .env                      optional: versions, ports, RELAY_LISTEN, NIP29_RELAY_SECRET,
 #                             size of the logs (LOG_MAX_SIZE, LOG_MAX_FILES)
 #   nostr-relay/config.toml   from relay-config.example.toml

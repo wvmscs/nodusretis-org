@@ -153,6 +153,74 @@ Start: `docker compose up -d`. Result: `docker compose ps` shows `coturn` with t
 The server uses the network of the machine (`network_mode: host`). A change of
 `coturn/turnserver.conf` applies at `docker compose up -d coturn`.
 
+## Call server of the group calls (optional)
+
+The call server copies the voice of each participant of a group call to the other
+participants. In a closed channel, the apps encrypt the voice: the server cannot hear it.
+It has four services:
+
+- `call_router`: the MoQ router (image `moqdev/moq-relay`). The apps connect to it on
+  port 4443: UDP (QUIC) and TCP (WebSocket). It holds its own TLS certificate.
+- `call_checker`: the token checker (image `moqdev/moq`). The router asks it for each
+  session, through a Unix socket. It publishes no port.
+- `call_auth`: the access service (image `ghcr.io/wvmscs/nodusretis-call-auth`). An app
+  sends it a NIP-98 event; it answers with a token for the router, valid 600 s.
+- `call_tls`: copies the certificate for the account of the router, then stops.
+
+The router and the token checker run without root.
+
+Next to `compose.yaml`:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/wvmscs/nodusretis-org/main/servers/compose.call.yaml
+mkdir -p call/tls
+printf 'CALL_AUTH_PRIVATE_KEY=%s\n' "$(docker run --rm moqdev/moq:0.22.4 auth generate \
+  --algorithm ES256 --out /dev/stdout --public /dev/stderr 2>call/public.jwk)" >> .env
+chmod 600 .env
+```
+
+- `call/public.jwk` is the public key of the tokens. The token checker reads it. Check:
+  `cat call/public.jwk` shows one line of letters, digits, `-` and `_` only.
+- `CALL_AUTH_PRIVATE_KEY` in `.env` is the private key of the tokens: a secret. The
+  access service reads it. `chmod 600 .env`: only you read it.
+- Put the certificate of the name of the call server in `call/tls/fullchain.pem`, and its
+  private key in `call/tls/privkey.pem`. After a renewal of the certificate:
+  `docker compose up -d --force-recreate call_tls call_router`.
+
+In `.env`, add `compose.call.yaml` to `COMPOSE_FILE` (for example
+`COMPOSE_FILE=compose.yaml:compose.call.yaml`).
+
+Open in the firewall of the machine: port 4443, UDP and TCP. Put the HTTPS proxy in front
+of port 40005 (the access service), for example at `https://call.example.org/auth`.
+The proxy keeps the `Host` header of the request: the access service compares it with
+the address signed in the NIP-98 event. In `.env`, give the address of the proxy as the
+access service sees it, in `CALL_AUTH_TRUSTED_PROXY`: the service then reads the address
+of each client in `X-Forwarded-For`, and limits each client to 20 requests per minute.
+`docker compose logs call_auth` shows this address (`"ip"`) for each request.
+
+Start: `docker compose up -d`. Result: `docker compose ps` shows `call_router`,
+`call_checker` and `call_auth` with the status `Up`, and
+`curl -s http://127.0.0.1:40005/health` answers `{"status":"ok"}`.
+
+The users give the two addresses to their node, in this form: router, then access service.
+
+```sh
+b2 set group-call-servers https://call.example.org:4443,https://call.example.org/auth
+```
+
+| File or variable | Contents |
+| --- | --- |
+| `call/public.jwk` | the public key of the tokens |
+| `call/tls/fullchain.pem`, `call/tls/privkey.pem` | the certificate of the call server and its private key |
+| `CALL_AUTH_PRIVATE_KEY` (`.env`) | the private key of the tokens; required |
+| `CALL_PORTS_UDP`, `CALL_PORTS_TCP` (`.env`) | where the machine publishes the router; default `4443:4443/udp`, `4443:4443/tcp` |
+| `CALL_LISTEN` (`.env`) | where the router listens in its container; default `0.0.0.0:4443` |
+| `CALL_AUTH_PORTS` (`.env`) | where the machine publishes the access service; default `40005:8080` |
+| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` (`.env`) | where the access service listens in its container (one address or name); default `0.0.0.0` and `8080` |
+| `CALL_AUTH_TRUSTED_PROXY` (`.env`) | the address of the HTTPS proxy, as the access service sees it; several separated by commas; empty (default): the access service counts the requests per address of the connection |
+| `CALL_AUTH_ORIGINS` (`.env`) | the web origins that can ask for a token, separated by commas; default: none |
+| `CALL_AUTH_VERSION` (`.env`) | the tag of the image of the access service: `latest` (default), or a commit of the source to stay on that version |
+
 ## Supervision agent (optional)
 
 For an operator who agreed with NodusRetis to share the state of their servers. The agent
