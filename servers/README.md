@@ -65,6 +65,54 @@ its addresses in `trusted_proxy` (relay) and `BLOSSOM2_TRUSTED_PROXY` (Blossom).
 
 Update: `docker compose pull && docker compose up -d`.
 
+IPv6: `compose.yaml` declares IPv6 on the network of the containers (`enable_ipv6`).
+The first update after this change recreates that network: run `docker compose down`,
+then `docker compose up -d`.
+
+Docker without root (rootless) only: the containers reach IPv6 addresses only when
+RootlessKit routes IPv6, with the network driver `slirp4netns` (version 0.4.0 or later,
+installed by the administrator of the machine). RootlessKit calls this option
+experimental
+([RootlessKit, network](https://github.com/rootless-containers/rootlesskit/blob/master/docs/network.md)).
+
+1. Create `~/.config/systemd/user/docker.service.d/override.conf`, the settings of the
+   user's `docker` service:
+
+   ```ini
+   [Service]
+   Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns"
+   Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_FLAGS=--ipv6"
+   ```
+
+2. Restart Docker. The containers stop; start them again:
+
+   ```sh
+   systemctl --user daemon-reload && systemctl --user restart docker
+   docker compose up -d
+   ```
+
+Result: `pgrep -a rootlesskit` shows `--net=slirp4netns` and `--ipv6`.
+
+Two more points for Docker without root:
+
+- With the network driver `pasta` and the port driver `implicit` (the default when
+  `slirp4netns` is not installed), Docker does not keep the address of a `ports` line:
+  a port published on `[::1]` or `127.0.0.1` is listened on every IPv4 interface
+  ([RootlessKit, port drivers](https://github.com/rootless-containers/rootlesskit/blob/master/docs/port.md):
+  "This may expose ports that were not intended to be reachable from the host").
+  Before you publish a port on the loopback only, use `slirp4netns` as above. Then
+  check with `ss -ltn` that the machine listens on `127.0.0.1` or `[::1]` only for this
+  port.
+- The relay and the Blossom server read the address of the HTTPS proxy
+  (`trusted_proxy`, `BLOSSOM2_TRUSTED_PROXY`). With `slirp4netns`, they see this address
+  only when Docker's userland proxy is off (RootlessKit 3.0 or later): put
+  `{"userland-proxy": false}` in `~/.config/docker/daemon.json`, then
+  `systemctl --user restart docker` and `docker compose up -d`. The kernel module
+  `br_netfilter` can also be necessary; loading it is a task of the administrator of the
+  machine ([Docker, rootless mode, troubleshooting](https://docs.docker.com/engine/security/rootless/troubleshoot/)).
+  Expected result: the logs of the relay show the address of the proxy, not the address
+  of the Docker gateway.
+
 ## Settings of compose.yaml (optional `.env`)
 
 `<root>/.env` is a text file in the folder of `compose.yaml`, one line `NAME=value` per
