@@ -232,6 +232,13 @@ At each update, the demo's `compose.yaml` is replaced by the new version's (in t
 hub image, at `/srv/demo/compose.yaml`); your `demo.env` and your texts are kept. What
 else to change, by version:
 
+Sixth update (a restart of the hub keeps the visits):
+
+- A restart of the hub, or a new hub image, no longer ends the visits in progress. The
+  hub stops no instance when it stops. Its database stays in the state volume
+  (`hub-state`), so the new hub finds the running instances again. Nothing changes on
+  the server: no file, no setting.
+
 Images of December 2026, fifth update (the end of a visit releases everything):
 
 - The entrance no longer answers « error 500 » when the hub is slow: the hub accepted the
