@@ -74,6 +74,11 @@ texts_dir = env("DEMO_TEXTS_DIR", "/srv/demo-texts")
 demo_lib.check_texts(texts_dir)
 c.DemoAuthenticator.texts_dir = texts_dir
 auth_db = env("DEMO_AUTH_DB", "/srv/jupyterhub/state/demo-auth.sqlite")
+# A restart of the hub keeps the visits: the hub does not stop the instances when it
+# stops, and its database (users, running instances, tokens) is in the state volume, so
+# that the new hub finds them again, also after a new image.
+c.JupyterHub.cleanup_servers = False
+c.JupyterHub.db_url = "sqlite:///" + env("DEMO_HUB_DB", "/srv/jupyterhub/state/jupyterhub.sqlite")
 try:
     c.DemoAuthenticator.store = demo_auth.demo_store.Store(auth_db, demo_admin.limits_from_env())
 except ValueError as e:
@@ -188,7 +193,7 @@ c.JupyterHub.tornado_settings = {
 # labelled with a random session, never with the visitor's name in the hub.
 metrics_listen = os.environ.get("DEMO_B2_METRICS_LISTEN", "")
 metrics_targets = env("DEMO_METRICS_TARGETS", "/run/demo-targets/instances.json")
-instance_targets = {}
+instance_targets = demo_lib.read_targets(metrics_targets) if metrics_listen else {}
 
 
 def start_visit(spawner):

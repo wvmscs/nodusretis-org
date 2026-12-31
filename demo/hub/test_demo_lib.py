@@ -368,3 +368,16 @@ class Health(unittest.TestCase):
             self.assertIn("en.txt", problem)
             self.assertIn("end_text", problem)
             self.assertNotIn("does not start", problem)
+
+
+class Targets(unittest.TestCase):
+    def test_read_back_what_was_written(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "instances.json")
+            self.assertEqual(demo_lib.read_targets(path), {})
+            demo_lib.write_targets(path, {"jupyter-a1:9100": "s1"})
+            self.assertEqual(demo_lib.read_targets(path), {"jupyter-a1:9100": "s1"})
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("not json")
+            self.assertEqual(demo_lib.read_targets(path), {})
+

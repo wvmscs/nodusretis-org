@@ -68,8 +68,9 @@ services:
     security_opt: [no-new-privileges:true]
     networks: [demo-public, demo-internal]
     depends_on: [tor]
-    # Time for the hub to stop: it stops every instance, and each one releases what its
-    # node holds (DEMO_END_SECONDS, 140 s at most) while Tor still runs.
+    # Time for the hub to stop. The hub stops no instance when it stops (a restart keeps
+    # the visits); an instance that ends at that moment has DEMO_END_SECONDS (140 s at
+    # most) to release what its node holds.
     stop_grace_period: 150s
     restart: unless-stopped
 

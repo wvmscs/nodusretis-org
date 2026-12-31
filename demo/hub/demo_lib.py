@@ -190,6 +190,16 @@ def write_targets(path, targets):
     os.replace(tmp, path)
 
 
+def read_targets(path):
+    """The targets written before a restart of the hub ({} if none): the instances keep
+    running (cleanup_servers is off), so the supervision keeps them."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return {e["targets"][0]: e["labels"]["session"] for e in json.load(f)}
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return {}
+
+
 def session_label():
     """A random label for one instance's metrics: never the hub's name of the visitor."""
     return secrets.token_hex(8)
