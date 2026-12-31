@@ -75,8 +75,9 @@ demo_lib.check_texts(texts_dir)
 c.DemoAuthenticator.texts_dir = texts_dir
 auth_db = env("DEMO_AUTH_DB", "/srv/jupyterhub/state/demo-auth.sqlite")
 # A restart of the hub keeps the visits: the hub does not stop the instances when it
-# stops, and its database (users, running instances, tokens) is in the state volume, so
-# that the new hub finds them again, also after a new image.
+# stops. Its database (users, running instances, tokens) is in the state volume, so the
+# new hub finds them again, also after a new image. The path is written here: it is the
+# file that the working folder of compose.yaml already gave.
 c.JupyterHub.cleanup_servers = False
 c.JupyterHub.db_url = "sqlite:///" + env("DEMO_HUB_DB", "/srv/jupyterhub/state/jupyterhub.sqlite")
 try:
