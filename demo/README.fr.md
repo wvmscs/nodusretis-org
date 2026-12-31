@@ -252,6 +252,13 @@ sont gardés à chaque mise à jour.
 version (dans la nouvelle image du hub, `/srv/demo/compose.yaml`) ; votre `demo.env` et
 vos textes sont gardés. Ce qu'il faut changer en plus, par version :
 
+Sixième mise à jour (un redémarrage du hub garde les visites) :
+
+- Un redémarrage du hub, ou une nouvelle image du hub, ne termine plus les visites en
+  cours. Le hub n'arrête aucune instance quand il s'arrête. Sa base reste dans le volume
+  d'état (`hub-state`) : le nouveau hub retrouve les instances qui tournent. Rien ne
+  change sur le serveur : ni fichier, ni réglage.
+
 Images de décembre 2026, cinquième mise à jour (la fin d'une visite libère tout) :
 
 - L'entrée ne répond plus « erreur 500 » quand le hub est lent : le hub n'acceptait les

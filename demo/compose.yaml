@@ -20,7 +20,10 @@ services:
     # that may use it, separated by commas (default: DEMO_INTERNAL_SUBNET).
     # IsolateClientAddr: two instances never share a circuit, so a relay that blocks one
     # circuit blocks one instance only.
+    # DEMO_TOR_IPV4: 1 (default) the client also uses IPv4; 0 on a machine with IPv6
+    # only (tor manual: "For IPv6 only hosts, you need to also set ClientUseIPv4 to 0").
     environment:
+      DEMO_TOR_IPV4: "${DEMO_TOR_IPV4:-1}"
       DEMO_TOR_LISTEN: "${DEMO_TOR_LISTEN:-${DEMO_TOR_IP:?set DEMO_TOR_IP in demo.env}:9050}"
       DEMO_TOR_ALLOW: "${DEMO_TOR_ALLOW:-${DEMO_INTERNAL_SUBNET:?set DEMO_INTERNAL_SUBNET in demo.env}}"
     command:
@@ -28,7 +31,7 @@ services:
       - -c
       - |
         option=--SocksPort
-        set -- tor -f /etc/tor/torrc
+        set -- tor -f /etc/tor/torrc --ClientUseIPv4 "$$DEMO_TOR_IPV4" --ClientUseIPv6 1
         for endpoint in $$(echo "$$DEMO_TOR_LISTEN" | tr , ' '); do
           set -- "$$@" "$$option" "$$endpoint IsolateClientAddr IsolateSOCKSAuth"
           option=--+SocksPort
@@ -68,8 +71,9 @@ services:
     security_opt: [no-new-privileges:true]
     networks: [demo-public, demo-internal]
     depends_on: [tor]
-    # Time for the hub to stop: it stops every instance, and each one releases what its
-    # node holds (DEMO_END_SECONDS, 140 s at most) while Tor still runs.
+    # Time for the hub to stop. The hub stops no instance when it stops (a restart keeps
+    # the visits); an instance that ends at that moment has DEMO_END_SECONDS (140 s at
+    # most) to release what its node holds.
     stop_grace_period: 150s
     restart: unless-stopped
 
@@ -118,8 +122,11 @@ networks:
     ipam:
       config:
         - subnet: "${DEMO_INTERNAL_SUBNET:?set DEMO_INTERNAL_SUBNET in demo.env}"
+  # The network with a route to the Internet (Caddy in, the Tor client and the hub out),
+  # in IPv4 and in IPv6. Docker chooses the IPv6 subnet when none is given.
   demo-public:
     name: demo-public
+    enable_ipv6: true
 
 volumes:
   hub-state:
