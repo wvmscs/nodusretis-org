@@ -177,6 +177,11 @@ l'entendre. Il a quatre services :
 
 Le routeur et le vérificateur de jetons tournent sans root.
 
+Le serveur d'appel prend IPv6 et IPv4. Il exige Docker Engine 27.0 ou plus récent : cette
+version donne un sous-réseau IPv6 au réseau du serveur d'appel. Sur une machine dont le
+système n'a pas du tout d'IPv6, réglez dans `.env` : `CALL_IPV6=false` et
+`CALL_LISTEN=0.0.0.0:4443`.
+
 À côté de `compose.yaml` :
 
 ```sh
@@ -196,9 +201,11 @@ chmod 600 .env
   `docker compose up -d --force-recreate call_tls call_router`.
 
 Dans `.env`, ajoutez `compose.call.yaml` à `COMPOSE_FILE` (par exemple
-`COMPOSE_FILE=compose.yaml:compose.call.yaml`).
+`COMPOSE_FILE=compose.yaml:compose.call.yaml`). Sans relais sur la machine : `COMPOSE_FILE=compose.call.yaml`.
 
-Ouvrez dans le pare-feu de la machine : le port 4443, UDP et TCP. Mettez le proxy HTTPS
+Donnez au nom du serveur d'appel un enregistrement `AAAA` (IPv6) et, si la machine en a
+une, un enregistrement `A` (IPv4). Ouvrez dans le pare-feu de la machine : le port 4443,
+UDP et TCP, en IPv6 et en IPv4. Mettez le proxy HTTPS
 devant le port 40005 (le service d'accès), par exemple à `https://call.example.org/auth`.
 Le proxy garde l'en-tête `Host` de la demande : le service d'accès le compare à l'adresse
 signée dans l'événement NIP-98. Dans `.env`, donnez l'adresse du proxy telle que le
@@ -223,12 +230,163 @@ b2 set group-call-servers https://call.example.org:4443,https://call.example.org
 | `call/tls/fullchain.pem`, `call/tls/privkey.pem` | le certificat du serveur d'appel et sa clé privée |
 | `CALL_AUTH_PRIVATE_KEY` (`.env`) | la clé privée des jetons ; obligatoire |
 | `CALL_PORTS_UDP`, `CALL_PORTS_TCP` (`.env`) | où la machine publie le routeur ; par défaut `4443:4443/udp`, `4443:4443/tcp` |
-| `CALL_LISTEN` (`.env`) | où le routeur écoute dans son conteneur ; par défaut `0.0.0.0:4443` |
+| `CALL_LISTEN` (`.env`) | où le routeur écoute dans son conteneur ; par défaut `[::]:4443` (IPv6 et IPv4) |
+| `CALL_IPV6` (`.env`) | `false` : le réseau du serveur d'appel n'a pas d'IPv6, pour un système sans IPv6 ; par défaut `true` |
 | `CALL_AUTH_PORTS` (`.env`) | où la machine publie le service d'accès ; par défaut `40005:8080` |
-| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` (`.env`) | où le service d'accès écoute dans son conteneur (une adresse ou un nom) ; par défaut `0.0.0.0` et `8080` |
+| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` (`.env`) | où le service d'accès écoute dans son conteneur (une adresse ou un nom, ou plusieurs séparés par des virgules) ; par défaut : IPv6 et IPv4 (`::`), ou IPv4 seul (`0.0.0.0`) quand le conteneur n'a pas d'IPv6, et `8080` |
 | `CALL_AUTH_TRUSTED_PROXY` (`.env`) | l'adresse du proxy HTTPS, telle que le service d'accès la voit ; plusieurs séparées par des virgules ; vide (par défaut) : le service d'accès compte les demandes par adresse de la connexion |
 | `CALL_AUTH_ORIGINS` (`.env`) | les origines web qui peuvent demander un jeton, séparées par des virgules ; par défaut : aucune |
 | `CALL_AUTH_VERSION` (`.env`) | l'étiquette de l'image du service d'accès : `latest` (par défaut), ou un commit de la source pour rester sur cette version |
+
+## Serveur d'appel sans Docker (facultatif)
+
+Le paquet n'est pas encore publié : jusqu'à sa publication, NodusRetis le remet à
+l'exploitant.
+
+Le même serveur d'appel, pour un serveur Linux x86_64 sans Docker. Il tourne dans un
+compte ordinaire (par exemple `call`), en trois services de l'utilisateur
+(`systemd --user`). Rien n'est installé ni lancé en root. Le système exige la glibc 2.28
+ou plus récente : `ldd --version` l'affiche.
+
+| Fichier | Contenu |
+| --- | --- |
+| `nodusretis-call-<version>-linux-x86_64.tar.gz` | le paquet : le routeur (`moq-relay`), le vérificateur de jetons (`moq`), le service d'accès (`nodusretis-call-auth`, Node.js inclus), les services de l'utilisateur et le modèle des réglages |
+| `SHA256SUMS` | la somme du paquet |
+| `~/.config/b2/call.env` | les réglages des trois services |
+| `~/.config/b2/call/private.env` | la clé privée des jetons : un secret, lisible par le compte seul ; seul le service d'accès la lit |
+| `~/.config/b2/call/public.jwk` | la clé publique des jetons ; le vérificateur de jetons la lit |
+| `~/.config/b2/call/tls/fullchain.pem`, `~/.config/b2/call/tls/privkey.pem` | le certificat du nom du routeur, et sa clé privée |
+
+Toutes les étapes se font dans le compte. Connectez-vous directement au compte (`ssh`),
+pas avec `su` : les services de l'utilisateur ont besoin de la session du compte.
+
+| Étape | Commande | Résultat |
+| --- | --- | --- |
+| 1. Vérifier | Dans le dossier des deux fichiers : `sha256sum -c SHA256SUMS` | `OK` |
+| 2. Extraire | `tar -xzf nodusretis-call-<version>-linux-x86_64.tar.gz -C ~/.local` | `~/.local/bin/moq-relay --version` affiche `0.22.3` |
+| 3. Réglages et clés | Voir les commandes ci-dessous | `~/.config/b2/call/private.env` a une ligne `CALL_AUTH_PRIVATE_KEY=` avec une valeur |
+| 4. Certificat | Voir « Étape 4 » ci-dessous | `~/.config/b2/call/tls/` contient `fullchain.pem` et `privkey.pem` |
+| 5. Proxy | Réglez le proxy HTTPS (voir ci-dessous). Laissez `CALL_AUTH_TRUSTED_PROXY` vide pour l'instant | — |
+| 6. Démarrer | `systemctl --user daemon-reload` puis `systemctl --user enable --now nodusretis-call-checker nodusretis-call-router nodusretis-call-auth` | `systemctl --user status 'nodusretis-call-*'` : trois services `active (running)` ; avec les réglages par défaut, `curl -s http://[::1]:40005/health` répond `{"status":"ok"}` |
+| 7. Sans session ouverte | `loginctl enable-linger call` (par le compte lui-même si le système le permet, sinon par l'administrateur du serveur ; une fois) | `loginctl show-user call -p Linger` affiche `Linger=yes` ; les services tournent après un redémarrage |
+| 8. Adresse du proxy | Depuis un autre ordinateur : contrôle 1 ci-dessous. Puis `journalctl --user -u nodusretis-call-auth -n 3` : la ligne `auth_failed` donne dans `"ip"` l'adresse du proxy, telle que le service d'accès la voit. Écrivez-la dans `~/.config/b2/call.env` : `CALL_AUTH_TRUSTED_PROXY=` cette adresse. Puis `systemctl --user restart nodusretis-call-auth` | contrôle 3 ci-dessous |
+
+Étape 3 :
+
+```sh
+mkdir -p ~/.config/b2/call/tls
+install -m 600 ~/.local/share/doc/nodusretis-call/call.env ~/.config/b2/call.env
+(umask 077 && printf 'CALL_AUTH_PRIVATE_KEY=%s\n' "$(~/.local/bin/moq auth generate --algorithm ES256 \
+  --out /dev/stdout --public ~/.config/b2/call/public.jwk)" > ~/.config/b2/call/private.env)
+```
+
+La clé privée va de `moq auth generate` au fichier par le shell seulement : elle n'est
+jamais un argument d'une commande.
+
+Étape 4 : le certificat du nom du routeur. Le routeur lit
+`~/.config/b2/call/tls/fullchain.pem` et `~/.config/b2/call/tls/privkey.pem`. Il relit un
+certificat renouvelé, sans redémarrage. Choisissez une des deux méthodes.
+
+**Par le défi HTTP (port 80, en root).** Le port 80, TCP, doit joindre cette machine à
+l'adresse du nom du routeur (IPv6 pour un enregistrement `AAAA`) et y être libre, à la
+première demande et à chaque renouvellement. Remplacez `COMPTE` par le compte du serveur
+d'appel et `NOM` par le nom du routeur.
+
+1. Dans le compte : `mkdir -p ~/.config/b2/call/tls && chmod 700 ~/.config/b2/call/tls`
+2. En root : `apt install certbot`
+3. En root, le script de copie `/usr/local/sbin/call-cert.sh` (mode 755). `D` est dans le dossier personnel du compte : changez `/home/COMPTE` si ce dossier est ailleurs.
+
+```sh
+#!/bin/sh
+set -e
+D=/home/COMPTE/.config/b2/call/tls
+install -o COMPTE -g COMPTE -m 644 "$RENEWED_LINEAGE/fullchain.pem" "$D/fullchain.pem"
+install -o COMPTE -g COMPTE -m 600 "$RENEWED_LINEAGE/privkey.pem" "$D/privkey.pem"
+```
+
+4. En root : `certbot certonly --standalone -d NOM --deploy-hook /usr/local/sbin/call-cert.sh`
+5. Résultat : dans le compte, `ls -l ~/.config/b2/call/tls` montre les deux fichiers de `COMPTE` ;
+   `certbot renew --dry-run` réussit ; `systemctl list-timers | grep certbot` montre
+   `certbot.timer`, qui renouvelle le certificat.
+
+**Par le défi DNS (sans root ni port 80).** L'administrateur installe `certbot` et, s'il
+existe, le module certbot de l'hébergeur DNS (par exemple `python3-certbot-dns-ovh`).
+Puis, dans le compte :
+
+```sh
+mkdir -p ~/.config/letsencrypt ~/.local/state/letsencrypt
+certbot certonly --config-dir ~/.config/letsencrypt --work-dir ~/.local/state/letsencrypt \
+  --logs-dir ~/.local/state/letsencrypt --preferred-challenges dns --manual -d NOM \
+  --deploy-hook 'install -m 644 "$RENEWED_LINEAGE/fullchain.pem" ~/.config/b2/call/tls/fullchain.pem && install -m 600 "$RENEWED_LINEAGE/privkey.pem" ~/.config/b2/call/tls/privkey.pem'
+```
+
+`--manual` affiche un enregistrement `TXT` `_acme-challenge.NOM` : créez-le dans le DNS,
+puis appuyez sur Entrée. Avec un module de l'hébergeur, remplacez `--manual` par les
+options du module. Pour OVH (`python3-certbot-dns-ovh`) :
+`--dns-ovh --dns-ovh-credentials ~/.config/letsencrypt/ovh.ini`. Créez les clés sur
+`https://eu.api.ovh.com/createToken/` avec ces droits (un domaine) : `GET /domain/zone/`,
+puis `GET`, `PUT`, `POST` et `DELETE` sur `/domain/zone/<domaine>/*`.
+`~/.config/letsencrypt/ovh.ini` (mode 600) contient `dns_ovh_endpoint = ovh-eu`,
+`dns_ovh_application_key`, `dns_ovh_application_secret` et `dns_ovh_consumer_key`. Ces clés
+peuvent modifier la zone DNS : gardez-les comme un mot de passe. Le renouvellement est
+alors automatique avec cette ligne dans `crontab -e` du compte :
+
+```
+17 3,15 * * * certbot renew -q --config-dir ~/.config/letsencrypt --work-dir ~/.local/state/letsencrypt --logs-dir ~/.local/state/letsencrypt
+```
+
+Avec `--manual`, chaque renouvellement demande un nouvel enregistrement `TXT`.
+
+Le nom du routeur a un enregistrement `AAAA` (IPv6). Une appli sans IPv6 ne peut pas
+joindre le routeur. Ouvrez dans le pare-feu de la machine : le port 4443, UDP et TCP, en
+IPv6 (et en IPv4 si le routeur a un enregistrement `A`) ; le port 40005, TCP, pour le
+proxy HTTPS seulement.
+
+Le proxy HTTPS envoie `https://<nom>/auth` vers `http://<cette machine>:40005/auth`. Il garde
+le chemin `/auth` et l'en-tête `Host` de la demande : le service d'accès les compare avec
+l'adresse signée dans l'événement NIP-98. Le nom du service d'accès peut être celui d'un
+autre serveur, par exemple celui d'un relais. Un proxy qui arrive en IPv4 est vu avec son
+adresse IPv4. L'adresse que voit le service d'accès peut différer de l'adresse publique
+du proxy, par exemple derrière un NAT : l'étape 8 la lit.
+`journalctl --user -u nodusretis-call-auth` affiche l'adresse du client (`"ip"`) pour chaque
+demande.
+
+Contrôles de fin d'installation, depuis un autre ordinateur. Remplacez `ACCES` par le nom
+du service d'accès et `ROUTEUR` par le nom du routeur.
+
+| Contrôle | Commande | Résultat |
+| --- | --- | --- |
+| 1. Service d'accès par le proxy | `curl -si -X POST https://ACCES/auth` | statut `401` et `{"error":"Missing Authorization header"}` |
+| 2. Routeur en IPv6, avec son certificat | `curl -6 -s https://ROUTEUR:4443/health` | `ok` |
+| 3. Adresse du client | Refaites le contrôle 1, puis `journalctl --user -u nodusretis-call-auth -n 3` sur cette machine | la ligne `auth_failed` donne dans `"ip"` l'adresse de l'ordinateur du contrôle 1, pas celle du proxy |
+
+Les utilisateurs donnent les deux adresses à leur nœud, sous cette forme : routeur, puis
+service d'accès.
+
+```sh
+b2 set group-call-servers https://call.example.org:4443,https://relay.example.org/auth
+```
+
+Les réglages sont dans `~/.config/b2/call.env`. Une ligne qui commence par `#` montre la
+valeur par défaut. Après un changement : `systemctl --user restart nodusretis-call-router
+nodusretis-call-checker nodusretis-call-auth`.
+
+| Variable | Contenu |
+| --- | --- |
+| `CALL_AUTH_PRIVATE_KEY` (`~/.config/b2/call/private.env`) | la clé privée des jetons ; obligatoire |
+| `CALL_LISTEN` | où le routeur écoute, en UDP et en TCP ; par défaut `[::]:4443` (IPv6 et IPv4) |
+| `CALL_TLS_CERT`, `CALL_TLS_KEY` | le certificat et sa clé ; par défaut dans `~/.config/b2/call/tls/` |
+| `CALL_PUBLIC_KEY` | la clé publique des jetons ; par défaut `~/.config/b2/call/public.jwk` |
+| `CALL_CHECKER_SOCKET` | le socket Unix du vérificateur de jetons ; par défaut `nodusretis-call/checker.sock` dans le dossier du compte sous `/run/user` |
+| `CALL_AUTH_HOST`, `CALL_AUTH_PORT` | où le service d'accès écoute (une adresse ou un nom, ou plusieurs séparés par des virgules) ; par défaut IPv6 et IPv4 (`::`), et `40005` |
+| `CALL_AUTH_TRUSTED_PROXY` | l'adresse du proxy HTTPS, telle que le service d'accès la voit (étape 8) ; plusieurs séparées par des virgules ; vide (par défaut) : le service d'accès compte les demandes par adresse de la connexion |
+| `CALL_AUTH_ORIGINS` | les origines web qui peuvent demander un jeton, séparées par des virgules ; par défaut : aucune |
+
+Messages : `journalctl --user -u nodusretis-call-router` (et `-checker`, `-auth`). Mise à
+jour : étapes 1 et 2 avec le nouveau paquet, puis `systemctl --user daemon-reload` et le
+redémarrage ci-dessus. Retrait : `systemctl --user disable --now` les trois services, puis
+effacez les fichiers du paquet dans `~/.local` (`tar -tzf` du paquet les liste) et
+`~/.config/b2/call.env`, `~/.config/b2/call/`.
 
 ## Agent de supervision (facultatif)
 

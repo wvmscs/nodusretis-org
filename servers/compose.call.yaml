@@ -42,6 +42,8 @@ services:
   call_router:
     image: "docker.io/moqdev/moq-relay:0.22.3@sha256:5373134cd0ca55e8ba92e05e388fcb0e6d840afd39021651829ab019798684a3"
     restart: unless-stopped
+    networks:
+      - call
     ports:
       - "${CALL_PORTS_UDP:-4443:4443/udp}"
       - "${CALL_PORTS_TCP:-4443:4443/tcp}"
@@ -50,10 +52,11 @@ services:
       - call_socket:/tmp
     command:
       # QUIC (WebTransport) on UDP, WebSocket on TCP (Safari, iOS, the calls through Tor).
-      - "--listen=${CALL_LISTEN:-0.0.0.0:4443}"
+      # [::]: IPv6 and IPv4 on one socket.
+      - "--listen=${CALL_LISTEN:-[::]:4443}"
       - "--listen-tls-cert=/tls/fullchain.pem"
       - "--listen-tls-key=/tls/privkey.pem"
-      - "--web-https-listen=${CALL_LISTEN:-0.0.0.0:4443}"
+      - "--web-https-listen=${CALL_LISTEN:-[::]:4443}"
       - "--web-https-cert=/tls/fullchain.pem"
       - "--web-https-key=/tls/privkey.pem"
       # The socket of the token checker: same account, mode 0755.
@@ -91,12 +94,15 @@ services:
   call_auth:
     image: "ghcr.io/wvmscs/nodusretis-call-auth:${CALL_AUTH_VERSION:-latest}"
     restart: unless-stopped
+    networks:
+      - call
     ports:
       - "${CALL_AUTH_PORTS:-40005:8080}"
     environment:
       # The private key of the tokens: a secret, only in .env.
       MOQ_AUTH_PRIVATE_KEY: "${CALL_AUTH_PRIVATE_KEY:?set CALL_AUTH_PRIVATE_KEY in .env}"
-      HOST: "${CALL_AUTH_HOST:-0.0.0.0}"
+      # Empty: IPv6 and IPv4 ("::"), or IPv4 only when the container has no IPv6.
+      HOST: "${CALL_AUTH_HOST:-}"
       PORT: "${CALL_AUTH_PORT:-8080}"
       ALLOWED_ORIGINS: "${CALL_AUTH_ORIGINS:-}"
       # The address of the HTTPS proxy, as the service sees it (see README.md).
@@ -106,6 +112,12 @@ services:
       options:
         max-size: "${LOG_MAX_SIZE:-10m}"
         max-file: "${LOG_MAX_FILES:-5}"
+
+# IPv6 and IPv4: the containers receive the IPv6 address of each client. Docker Engine
+# 27.0 or later gives the IPv6 subnet (see README.md).
+networks:
+  call:
+    enable_ipv6: ${CALL_IPV6:-true}
 
 volumes:
   call_socket:
