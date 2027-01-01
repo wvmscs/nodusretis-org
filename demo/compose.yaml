@@ -105,6 +105,69 @@ services:
     depends_on: [hub]
     restart: unless-stopped
 
+  # The supervision's agent (nodus-metrics-agent of wvmscs/nodus-metrics): it reads the
+  # hub's own metrics and each visit's node, keeps only a closed list, and sends it to the
+  # NodusRetis supervision. It opens no port. Without DEMO_METRICS_TOKEN (the sending key
+  # that the supervision gives) it sends nothing and waits: the demo runs without it.
+  # The hub gives it its metrics token and the list of the visits (volume demo-targets).
+  agent:
+    # A fixed version: the settings below are written for it. Both change together.
+    image: "ghcr.io/wvmscs/nodus-metrics:${DEMO_METRICS_AGENT_VERSION:-0.3.0}"
+    user: "10001:10001"
+    environment:
+      NODUS_METRICS_TOKEN: "${DEMO_METRICS_TOKEN:-}"
+      # Where the readings go, and this demo's name in the supervision.
+      NM_SEND_URL: "${DEMO_METRICS_URL:-https://metrics.nodusretis.org/api/v1/write}"
+      NM_INSTANCE: "${DEMO_METRICS_INSTANCE:-demo}"
+      # The hub's metrics, behind its proxy (DEMO_HUB_BIND_URL, port 8000 by default).
+      NM_HUB_URL: "${DEMO_HUB_METRICS_URL:-http://hub:8000/hub/metrics}"
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        if [ -z "$$NODUS_METRICS_TOKEN" ]; then
+          echo "no DEMO_METRICS_TOKEN in demo.env: the demo's metrics are not sent"
+          exec sleep infinity
+        fi
+        while [ ! -s /run/demo-targets/hub-token ]; do sleep 2; done
+        DEMO_HUB_TOKEN="$$(cat /run/demo-targets/hub-token)"
+        export DEMO_HUB_TOKEN
+        cat >/tmp/agent.toml <<EOF
+        instance = "$$NM_INSTANCE"
+        interval = "15s"
+
+        [send]
+        url = "$$NM_SEND_URL"
+
+        [[target]]
+        job = "hub"
+        url = "$$NM_HUB_URL"
+        list = "jupyterhub"
+        token_env = "DEMO_HUB_TOKEN"
+
+        [[target_file]]
+        job = "demo-instance"
+        path = "/run/demo-targets/instances.json"
+        list = "b2"
+        labels = ["session"]
+        EOF
+        exec nodus-metrics-agent run --config /tmp/agent.toml
+    volumes:
+      - demo-targets:/run/demo-targets:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=1m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # demo-internal: the visits' nodes; demo-public: the way to the supervision.
+    networks: [demo-public, demo-internal]
+    depends_on: [hub]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10k
+        max-file: 10
+
   # The image of the instances: the hub starts one container per visitor from it, never
   # compose (scale 0). It is a service here only so that `docker compose pull` updates it
   # with the others.

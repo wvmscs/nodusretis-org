@@ -89,12 +89,17 @@ What the demo does not show:
 
 ### Metrics
 
-- The hub's own metrics: `/hub/metrics` (JupyterHub), readable with the token
-  `DEMO_HUB_METRICS_TOKEN` only.
-- Each instance's node: `b2`'s metrics on `DEMO_B2_METRICS_LISTEN` (off when empty). The
-  hub lists the running instances in `/run/demo-targets/instances.json` (Prometheus's
-  file_sd format, label `session`: random, never the visitor's name).
-- The supervision's agent reads both and sends them to the NodusRetis supervision.
+- The supervision's agent: the service `agent` of `compose.yaml`. It reads the two
+  sources below, keeps only a closed list, and sends it to the NodusRetis supervision. It
+  needs one setting: `DEMO_METRICS_TOKEN` in `demo.env`, the sending key that the
+  supervision gives. Without it, the agent sends nothing, and the demo runs as before.
+- The hub's own metrics: `/hub/metrics` (JupyterHub), readable with a token only:
+  `DEMO_HUB_METRICS_TOKEN`, or else a token that the hub makes, keeps in its state volume
+  and gives to the agent (`hub-token` in the volume `demo-targets`).
+- Each instance's node: `b2`'s metrics on `DEMO_B2_METRICS_LISTEN`, on the instances'
+  network only (`:9100` when `DEMO_METRICS_TOKEN` is set, else off). The hub lists the
+  running instances in `/run/demo-targets/instances.json` (Prometheus's file_sd format,
+  label `session`: random, never the visitor's name).
 
 ### Checks at start and health
 
@@ -238,6 +243,10 @@ Sixth update (a restart of the hub keeps the visits):
   hub stops no instance when it stops. Its database stays in the state volume
   (`hub-state`), so the new hub finds the running instances again. Nothing changes on
   the server: no file, no setting.
+- The demo's metrics reach the NodusRetis supervision: new service `agent` in
+  `compose.yaml` (section « Metrics »). To send them, add one line to `demo.env`:
+  `DEMO_METRICS_TOKEN=<the sending key that the supervision gives>`. Without this line,
+  nothing is sent and nothing else changes.
 
 Images of December 2026, fifth update (the end of a visit releases everything):
 

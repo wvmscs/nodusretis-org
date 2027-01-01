@@ -99,13 +99,18 @@ Ce que la démo ne montre pas :
 
 ### Métriques
 
-- Celles du hub : `/hub/metrics` (JupyterHub), lisibles seulement avec le jeton
-  `DEMO_HUB_METRICS_TOKEN`.
-- Le nœud de chaque instance : les métriques de `b2` sur `DEMO_B2_METRICS_LISTEN` (arrêtées
-  si vide). Le hub liste les instances en cours dans `/run/demo-targets/instances.json`
+- L'agent de supervision : le service `agent` de `compose.yaml`. Il lit les deux sources
+  ci-dessous, garde seulement une liste fermée et l'envoie à la supervision de NodusRetis.
+  Il demande un seul réglage : `DEMO_METRICS_TOKEN` dans `demo.env`, la clé d'envoi que
+  donne la supervision. Sans elle, l'agent n'envoie rien et la démo marche comme avant.
+- Celles du hub : `/hub/metrics` (JupyterHub), lisibles seulement avec un jeton :
+  `DEMO_HUB_METRICS_TOKEN`, sinon un jeton que le hub fabrique, garde dans son volume
+  d'état et donne à l'agent (`hub-token` dans le volume `demo-targets`).
+- Le nœud de chaque instance : les métriques de `b2` sur `DEMO_B2_METRICS_LISTEN`, sur le
+  réseau des instances seulement (`:9100` quand `DEMO_METRICS_TOKEN` est réglé, sinon
+  arrêtées). Le hub liste les instances en cours dans `/run/demo-targets/instances.json`
   (format file_sd de Prometheus, étiquette `session` : aléatoire, jamais le nom du
   visiteur).
-- L'agent de supervision lit les deux et les envoie à la supervision de NodusRetis.
 
 ### Contrôles au démarrage et santé
 
@@ -258,6 +263,10 @@ Sixième mise à jour (un redémarrage du hub garde les visites) :
   cours. Le hub n'arrête aucune instance quand il s'arrête. Sa base reste dans le volume
   d'état (`hub-state`) : le nouveau hub retrouve les instances qui tournent. Rien ne
   change sur le serveur : ni fichier, ni réglage.
+- Les métriques de la démo arrivent à la supervision de NodusRetis : nouveau service
+  `agent` dans `compose.yaml` (section « Métriques »). Pour les envoyer, ajouter une ligne
+  à `demo.env` : `DEMO_METRICS_TOKEN=<la clé d'envoi que donne la supervision>`. Sans cette
+  ligne, rien n'est envoyé et rien d'autre ne change.
 
 Images de décembre 2026, cinquième mise à jour (la fin d'une visite libère tout) :
 
