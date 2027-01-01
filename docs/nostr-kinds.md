@@ -35,6 +35,11 @@ NIP-59), 1063 (NIP-94), 9000 to 9022 and 39000 to 39003 (NIP-29), 10050 (NIP-17)
 (Blossom BUD-03), 22242 (NIP-42), 24242 (Blossom BUD-01), 25050 to 25055 (calls, NIP-AC)
 and 30002 (NIP-51). It uses them as the NIPs say.
 
+[geo-lists](https://github.com/wvmscs/nodus-geo-lists), the service that tests relays and
+publishes the recommended lists, reads the kinds 10002 (NIP-65) and 30166 (NIP-66). As a
+relay monitor, it also publishes the kinds 30166 and 10166 (NIP-66), 0 (NIP-01) and 10002
+(NIP-65), signed by its own monitor key. It uses them as the NIPs say.
+
 ## 4420: Rendezvous offer
 
 ### Purpose
