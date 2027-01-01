@@ -57,7 +57,8 @@ principaux :
 - `DEMO_MAX_INSTANCES`, `DEMO_MEM_LIMIT`: Places, et mémoire d'une instance. Leur produit doit tenir dans la mémoire du serveur, sinon le hub ne démarre pas.
 - `DEMO_MAX_AGE_SECONDS`: Durée d'une visite.
 - `DEMO_IDLE_SECONDS`, `DEMO_CULL_EVERY_SECONDS`: Inactivité avant une suppression, et fréquence du contrôle.
-- `DEMO_B2_METRICS_LISTEN`, `DEMO_HUB_METRICS_TOKEN`: Métriques des instances et du hub. Vide : aucune.
+- `DEMO_METRICS_TOKEN`: Clé d'envoi de l'agent de supervision. Vide : aucune métrique envoyée.
+- `DEMO_B2_METRICS_LISTEN`, `DEMO_HUB_METRICS_TOKEN`: Métriques des instances et du hub. Vide : `:9100` et un jeton fabriqué par le hub quand `DEMO_METRICS_TOKEN` est réglé, sinon aucune.
 - `B2_NOSTR_RELAYS`, `B2_CHANNELS`: Relais et premiers canaux de chaque instance (un serveur : son lien d'invitation, `nodusretis://server?…`).
 - `DEMO_COOKIE_SECRET`: Clé qui signe les cookies, 64 chiffres hexadécimaux. Obligatoire.
 - `DEMO_OAUTH_GOOGLE_*`, `DEMO_OAUTH_GITHUB_*`, `DEMO_OAUTH_APPLE_*`: Fournisseurs de connexion. Un au moins.

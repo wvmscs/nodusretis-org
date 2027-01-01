@@ -192,7 +192,10 @@ c.JupyterHub.tornado_settings = {
 # node serves them (DEMO_B2_METRICS_LISTEN, empty = not served), and the list of the
 # instances in Prometheus's file_sd format (DEMO_METRICS_TARGETS). Each instance is
 # labelled with a random session, never with the visitor's name in the hub.
-metrics_listen = os.environ.get("DEMO_B2_METRICS_LISTEN", "")
+# With the agent's sending key (DEMO_METRICS_TOKEN), the metrics are on by default: each
+# node serves them on port 9100 of the instances' network (no route to the Internet).
+agent_on = bool(os.environ.get("DEMO_METRICS_TOKEN"))
+metrics_listen = os.environ.get("DEMO_B2_METRICS_LISTEN", ":9100" if agent_on else "")
 metrics_targets = env("DEMO_METRICS_TARGETS", "/run/demo-targets/instances.json")
 instance_targets = demo_lib.read_targets(metrics_targets) if metrics_listen else {}
 
@@ -278,11 +281,18 @@ c.JupyterHub.services = [
 ]
 
 # The hub's own metrics (/hub/metrics), read by the supervision's agent with this token
-# only: it may read the metrics and nothing else.
-if os.environ.get("DEMO_HUB_METRICS_TOKEN"):
-    c.JupyterHub.services.append(
-        {"name": "metrics", "api_token": os.environ["DEMO_HUB_METRICS_TOKEN"]}
+# only: it may read the metrics and nothing else. DEMO_HUB_METRICS_TOKEN, or, with the
+# agent's sending key, a token made by the hub and given to the agent in the volume of the
+# instances' list (hub-token beside instances.json).
+hub_token = os.environ.get("DEMO_HUB_METRICS_TOKEN", "")
+if hub_token or agent_on:
+    hub_token = demo_lib.hub_metrics_token(
+        hub_token,
+        env("DEMO_HUB_METRICS_TOKEN_FILE", "/srv/jupyterhub/state/metrics-token"),
+        os.path.join(os.path.dirname(metrics_targets), "hub-token"),
     )
+if hub_token:
+    c.JupyterHub.services.append({"name": "metrics", "api_token": hub_token})
     c.JupyterHub.load_roles.append(
         {"name": "metrics", "scopes": ["read:metrics"], "services": ["metrics"]}
     )

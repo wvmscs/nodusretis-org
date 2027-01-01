@@ -200,6 +200,35 @@ def read_targets(path):
         return {}
 
 
+def hub_metrics_token(given, state_path, shared_path):
+    """The token that reads the hub's own metrics (/hub/metrics). `given`: the
+    administrator's DEMO_HUB_METRICS_TOKEN, if any. Else the token made at the first start,
+    kept in `state_path` (the hub's state volume), so that a restart keeps it. It is also
+    written to `shared_path`, in the volume that the supervision's agent reads: the agent
+    takes it from there, and the administrator writes no token. The token may read the
+    metrics and nothing else."""
+    token = given
+    if not token:
+        try:
+            with open(state_path, encoding="utf-8") as f:
+                token = f.read().strip()
+        except OSError:
+            token = ""
+    if not token:
+        token = secrets.token_hex(32)
+        fd = os.open(state_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(token + "\n")
+    directory = os.path.dirname(shared_path) or "."
+    fd, tmp = tempfile.mkstemp(dir=directory, prefix=".hub-token-")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(token + "\n")
+    # The agent runs under another account of another container: it must read the file.
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, shared_path)
+    return token
+
+
 def session_label():
     """A random label for one instance's metrics: never the hub's name of the visitor."""
     return secrets.token_hex(8)

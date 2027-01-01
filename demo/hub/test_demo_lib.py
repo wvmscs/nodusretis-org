@@ -164,6 +164,25 @@ class Session(unittest.TestCase):
                 self.assertEqual(json.load(f), [])
             self.assertEqual(os.listdir(d), ["instances.json"])
 
+    def test_hub_metrics_token(self):
+        with tempfile.TemporaryDirectory() as d:
+            state = os.path.join(d, "metrics-token")
+            shared = os.path.join(d, "hub-token")
+            # Made at the first start, kept in the state, given to the agent.
+            made = demo_lib.hub_metrics_token("", state, shared)
+            self.assertRegex(made, r"^[0-9a-f]{64}$")
+            self.assertEqual(os.stat(state).st_mode & 0o777, 0o600)
+            self.assertEqual(os.stat(shared).st_mode & 0o777, 0o644)
+            with open(shared, encoding="utf-8") as f:
+                self.assertEqual(f.read().strip(), made)
+            # A restart keeps it.
+            self.assertEqual(demo_lib.hub_metrics_token("", state, shared), made)
+            # The administrator's token wins, and the agent gets it.
+            self.assertEqual(demo_lib.hub_metrics_token("given", state, shared), "given")
+            with open(shared, encoding="utf-8") as f:
+                self.assertEqual(f.read().strip(), "given")
+            self.assertEqual(sorted(os.listdir(d)), ["hub-token", "metrics-token"])
+
     def test_session_label(self):
         label = demo_lib.session_label()
         self.assertRegex(label, r"^[0-9a-f]{16}$")

@@ -55,7 +55,8 @@ All the settings are in `demo.env`. Its comments give each one. The main ones:
 - `DEMO_MAX_INSTANCES`, `DEMO_MEM_LIMIT`: Places and memory of one instance. Their product must fit in the server's memory, else the hub does not start.
 - `DEMO_MAX_AGE_SECONDS`: Time of one visit.
 - `DEMO_IDLE_SECONDS`, `DEMO_CULL_EVERY_SECONDS`: Idle time before a removal, and how often it is checked.
-- `DEMO_B2_METRICS_LISTEN`, `DEMO_HUB_METRICS_TOKEN`: Metrics of the instances and of the hub. Empty: none.
+- `DEMO_METRICS_TOKEN`: Sending key of the supervision's agent. Empty: no metrics sent.
+- `DEMO_B2_METRICS_LISTEN`, `DEMO_HUB_METRICS_TOKEN`: Metrics of the instances and of the hub. Empty: `:9100` and a token made by the hub when `DEMO_METRICS_TOKEN` is set, else none.
 - `B2_NOSTR_RELAYS`, `B2_CHANNELS`: Relays and first channels of each instance (a server: its invitation link, `nodusretis://server?…`).
 - `DEMO_COOKIE_SECRET`: Key that signs the cookies, 64 hexadecimal digits. Required.
 - `DEMO_OAUTH_GOOGLE_*`, `DEMO_OAUTH_GITHUB_*`, `DEMO_OAUTH_APPLE_*`: Sign-in providers. One at least.
