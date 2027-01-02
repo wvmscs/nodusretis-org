@@ -19,8 +19,9 @@ b2 init --nickname "${DEMO_NICKNAME:-visitor}$(printf '%04d' $((RANDOM % 10000))
 # B2_NOSTR_RELAYS only, through the Tor proxy of B2_TOR_SOCKS.
 # set -m: `b2 run` in its own process group (bash job control). Its number goes to
 # NODE_PID_FILE, for run.sh.
+# Its output: the file that run.sh copies to the container's log (NODE_LOG).
 set -m
-b2 run &
+b2 run >>"${NODE_LOG:-/dev/null}" 2>&1 &
 node=$!
 set +m
 echo "$node" >"${NODE_PID_FILE:-/data/node.pid}"

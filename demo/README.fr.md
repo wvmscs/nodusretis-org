@@ -257,6 +257,14 @@ sont gardés à chaque mise à jour.
 version (dans la nouvelle image du hub, `/srv/demo/compose.yaml`) ; votre `demo.env` et
 vos textes sont gardés. Ce qu'il faut changer en plus, par version :
 
+Septième mise à jour (la fin d'une visite efface toujours le nœud) :
+
+- Le nœud d'une instance écrit son journal dans un fichier de l'instance, et l'instance
+  le recopie dans le journal du conteneur. Avant, le nœud écrivait par le programme qui
+  sert la page du visiteur. Ce programme s'arrête en premier à la fin d'une visite :
+  ensuite, le nœud pouvait arrêter son propre travail, et `b2 panic` ne l'effaçait pas.
+  Rien ne change sur le serveur : aucun fichier, aucun réglage.
+
 Sixième mise à jour (un redémarrage du hub garde les visites) :
 
 - Un redémarrage du hub, ou une nouvelle image du hub, ne termine plus les visites en
