@@ -237,6 +237,14 @@ At each update, the demo's `compose.yaml` is replaced by the new version's (in t
 hub image, at `/srv/demo/compose.yaml`); your `demo.env` and your texts are kept. What
 else to change, by version:
 
+Seventh update (the end of a visit always wipes the node):
+
+- The node of an instance writes its log to a file of the instance, and the instance
+  copies it to the container's log. Before, the node wrote through the program that
+  serves the visitor's page. This program stops first at the end of a visit: after it,
+  the node could stop its own work, and `b2 panic` did not wipe it. Nothing changes on
+  the server: no file, no setting.
+
 Sixth update (a restart of the hub keeps the visits):
 
 - A restart of the hub, or a new hub image, no longer ends the visits in progress. The

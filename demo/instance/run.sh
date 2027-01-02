@@ -26,6 +26,24 @@ rm -f "$NODE_PID_FILE"
 
 log() { echo "demo end: $*" >&2; }
 
+# The node's output goes to the container's log through a file, not through
+# jhsingle-native-proxy. The proxy reads the output of start.sh through a pipe, and it
+# stops first at the end of a visit. After that, each line that the node writes to this
+# pipe fails, and the task of the node that writes it stops (Rust panics when a print
+# fails). When the loop of the node stops so, `b2 panic` cannot wipe the node. tail is a
+# child of this script: it writes to the output of PID 1, which Docker reads until the
+# container stops. The node's log holds no data of the user (specification of the panic).
+export NODE_LOG="${NODE_LOG:-/data/node.log}"
+: >"$NODE_LOG"
+tail -n +1 -F "$NODE_LOG" >&2 2>/dev/null &
+copy=$!
+# shellcheck disable=SC2329 # called by the trap below
+stop_copy() {
+  sleep 1 # the node's last lines
+  kill "$copy" 2>/dev/null || true
+}
+trap stop_copy EXIT
+
 # The chain, as the image's command was before (see demo/Dockerfile).
 timeout "${DEMO_LIFETIME_SECONDS:?given by the hub}" jhsingle-native-proxy \
   --ip "${DEMO_PROXY_IP:-}" --port 8888 --destport 0 --no-force-alive \
